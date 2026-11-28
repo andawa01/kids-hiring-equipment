@@ -13,7 +13,7 @@ from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -280,9 +280,13 @@ def create_booking_idempotent(
 
 def purge_expired_idempotency_keys(db: Session, *, now: datetime | None = None) -> int:
     """Delete keys past their TTL. Replays after this window are treated as new requests."""
-    result = db.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at <= (now or _now())))
+    cutoff = now or _now()
+    expired = db.scalar(
+        select(func.count()).select_from(IdempotencyKey).where(IdempotencyKey.expires_at <= cutoff)
+    ) or 0
+    db.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at <= cutoff))
     db.commit()
-    return result.rowcount or 0
+    return expired
 
 
 def _load_for_update(db: Session, booking_id: UUID) -> Booking:
