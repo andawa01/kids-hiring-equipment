@@ -1,14 +1,15 @@
-"""The Phase 3 test list from BUILD_PLAN.md."""
+"""Booking-rule and concurrency tests for the availability core."""
 import threading
 from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import func, select
 
 from app.core.db import SessionLocal
 from app.core.errors import AppError, BookingConflict
 from app.models import Booking, BookingStatus
-from app.services import bookings
+from app.services import availability, bookings
 from tests.conftest import ADMIN_ID, D
 
 ADMIN = ADMIN_ID
@@ -198,6 +199,72 @@ def test_concurrent_requests_for_last_unit_only_one_wins(make_equipment, payload
 
     assert results.count("ok") == 1
     assert results.count("conflict") == attempts - 1
+
+
+def test_inventory_guard_ignores_lapsed_holds(db, make_equipment, payload, now):
+    """A booking whose hold has expired does not block lowering stock."""
+    castle = make_equipment(qty=3)
+    bookings.create_booking(db, payload(D(0), D(1), [(castle, 3)]), now=now)
+
+    assert availability.peak_held_ahead(db, castle.id, now=now) == (3, D(0))
+    assert availability.peak_held_ahead(db, castle.id, now=now + timedelta(hours=3)) == (0, None)
+
+
+def test_inventory_guard_uses_the_peak_across_overlapping_bookings(db, make_equipment, payload, now):
+    castle = make_equipment(qty=5)
+    bookings.create_booking(db, payload(D(0), D(1), [(castle, 3)]), now=now)
+    bookings.create_booking(db, payload(D(2), D(3), [(castle, 4)]), now=now)
+
+    # back-to-back, so the peak is 4 (not the sum of 7)
+    assert availability.peak_held_ahead(db, castle.id, now=now) == (4, D(2))
+
+
+def test_idempotency_key_expires_after_its_ttl(db, make_equipment, payload, now):
+    castle = make_equipment(qty=2)
+    data = payload(D(0), D(1), [(castle, 1)])
+    key = "ttl-key-12345678"
+
+    booking, replayed = bookings.create_booking_idempotent(db, data, key=key, now=now)
+    assert not replayed
+    same, replayed = bookings.create_booking_idempotent(db, data, key=key, now=now + timedelta(hours=1))
+    assert replayed and same.id == booking.id
+
+    later = now + timedelta(hours=25)  # default TTL is 24h
+    assert bookings.purge_expired_idempotency_keys(db, now=later) == 1
+
+    fresh, replayed = bookings.create_booking_idempotent(db, data, key=key, now=later)
+    assert not replayed and fresh.id != booking.id
+
+
+def test_concurrent_same_idempotency_key_creates_one_booking(make_equipment, payload):
+    castle = make_equipment("Concurrency Castle", qty=5)
+    data = payload(D(0), D(1), [(castle, 1)])
+    key = "concurrent-click-001"
+    attempts = 6
+    barrier = threading.Barrier(attempts)
+    created: list[str] = []
+    errors: list[str] = []
+    lock = threading.Lock()
+
+    def worker():
+        with SessionLocal() as session:
+            barrier.wait()
+            try:
+                booking, _ = bookings.create_booking_idempotent(session, data, key=key)
+                with lock:
+                    created.append(str(booking.id))
+            except AppError as exc:
+                with lock:
+                    errors.append(exc.code)
+
+    threads = [threading.Thread(target=worker) for _ in range(attempts)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+
+    with SessionLocal() as session:
+        assert session.scalar(select(func.count()).select_from(Booking)) == 1
+    assert len(set(created)) <= 1  # every success is the same booking
+    assert all(code == "request_in_progress" for code in errors)
 
 
 def test_concurrent_requests_never_exceed_stock(make_equipment, payload):

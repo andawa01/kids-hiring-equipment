@@ -4,6 +4,8 @@ Every function owns its transaction: it commits on success and rolls back before
 raising, so inventory locks are never held longer than necessary.
 """
 
+import hashlib
+import json
 import secrets
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
@@ -11,7 +13,8 @@ from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
@@ -24,6 +27,7 @@ from app.models import (
     BookingStatusHistory,
     Customer,
     Equipment,
+    IdempotencyKey,
     Package,
     SiteSetting,
 )
@@ -186,6 +190,99 @@ def create_booking(db: Session, data: BookingCreate, *, now: datetime | None = N
     db.add(booking)
     db.commit()
     return booking
+
+
+def _fingerprint(data: BookingCreate) -> str:
+    """Stable hash of the request, so a key reused with different input is detected."""
+    payload = json.dumps(data.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def _claim_key(db: Session, key: str, fingerprint: str, now: datetime) -> IdempotencyKey | None:
+    """Write the key in its own transaction first; None means another request owns it.
+
+    Committing the claim before creating the booking closes the concurrent double-click
+    window: duplicates block on the unique index and then fail to claim.
+    """
+    db.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at <= now))
+    claim = IdempotencyKey(
+        key=key,
+        request_fingerprint=fingerprint,
+        expires_at=now + timedelta(hours=get_settings().idempotency_ttl_hours),
+    )
+    db.add(claim)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return None
+    return claim
+
+
+def _release_claim(db: Session, key: str) -> None:
+    """Drop a claim after a failed attempt so the caller can retry with the same key.
+
+    A failed request produced no booking, so there is nothing to deduplicate.
+    """
+    try:
+        db.rollback()
+        db.execute(delete(IdempotencyKey).where(IdempotencyKey.key == key))
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()  # never mask the original failure
+
+
+def create_booking_idempotent(
+    db: Session, data: BookingCreate, *, key: str | None, now: datetime | None = None
+) -> tuple[Booking, bool]:
+    """Create a booking, or replay the one this key already produced.
+
+    Returns (booking, replayed). A replay never touches stock. A request without a key
+    behaves exactly like `create_booking`.
+    """
+    if key is None:
+        return create_booking(db, data, now=now), False
+
+    now = now or _now()
+    fingerprint = _fingerprint(data)
+    claim = _claim_key(db, key, fingerprint, now)
+    if claim is None:
+        existing = db.scalar(select(IdempotencyKey).where(IdempotencyKey.key == key))
+        if existing is None:
+            raise AppError(
+                409, "request_in_progress", "An identical request is being processed. Retry shortly."
+            )
+        if existing.request_fingerprint != fingerprint:
+            raise AppError(
+                409, "idempotency_key_reused", "This Idempotency-Key was already used for a different request."
+            )
+        if existing.booking_id is None:
+            raise AppError(
+                409, "request_in_progress", "An identical request is being processed. Retry shortly."
+            )
+        booking = db.get(Booking, existing.booking_id)
+        if booking is None:
+            raise AppError(
+                409, "request_in_progress", "An identical request is being processed. Retry shortly."
+            )
+        return booking, True
+
+    try:
+        booking = create_booking(db, data, now=now)
+    except Exception:
+        _release_claim(db, key)
+        raise
+
+    claim.booking_id = booking.id
+    db.commit()
+    return booking, False
+
+
+def purge_expired_idempotency_keys(db: Session, *, now: datetime | None = None) -> int:
+    """Delete keys past their TTL. Replays after this window are treated as new requests."""
+    result = db.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at <= (now or _now())))
+    db.commit()
+    return result.rowcount or 0
 
 
 def _load_for_update(db: Session, booking_id: UUID) -> Booking:

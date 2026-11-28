@@ -12,13 +12,16 @@ Rules
   one's committed booking.
 """
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models import Booking, BookingItem, BookingStatus, Equipment, EquipmentInventory
 
 
@@ -80,6 +83,39 @@ def daily_usage(
         for d in daterange(max(b_start, start), min(b_end, end)):
             usage[d] += qty
     return usage
+
+
+def peak_held_ahead(db: Session, equipment_id: UUID, *, now: datetime) -> tuple[int, date | None]:
+    """Peak units held on any day from today onwards, plus the first day that reaches it.
+
+    A sweep over start/end events, so a booking spanning months costs no more than a
+    one-day booking. Read-only: the caller must already hold the inventory row lock when
+    this guards a write.
+    """
+    today = now.astimezone(ZoneInfo(get_settings().timezone)).date()
+    rows = db.execute(
+        select(Booking.start_date, Booking.end_date, BookingItem.quantity)
+        .select_from(BookingItem)
+        .join(Booking, Booking.id == BookingItem.booking_id)
+        .where(
+            BookingItem.equipment_id == equipment_id,
+            Booking.end_date >= today,
+            holds_stock_clause(now),
+        )
+    )
+
+    events: dict[date, int] = defaultdict(int)
+    for start, end, qty in rows:
+        events[max(start, today)] += qty
+        events[end + timedelta(days=1)] -= qty
+
+    peak = running = 0
+    peak_from: date | None = None
+    for day in sorted(events):
+        running += events[day]
+        if running > peak:
+            peak, peak_from = running, day
+    return peak, peak_from
 
 
 def remaining_by_day(db: Session, equipment_id: UUID, start: date, end: date, *, now: datetime) -> dict[date, int]:

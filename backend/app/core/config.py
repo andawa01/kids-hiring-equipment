@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     # Booking rules
     hold_minutes: int = 120  # how long a pending request holds stock
     max_booking_days: int = 30
+    idempotency_ttl_hours: int = 24  # how long an Idempotency-Key can be replayed
     timezone: str = "Africa/Nairobi"
 
 

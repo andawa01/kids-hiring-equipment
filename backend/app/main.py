@@ -13,6 +13,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Let the browser read the replay flag on POST /bookings responses.
+    expose_headers=["Idempotent-Replayed"],
 )
 register_error_handlers(app)
 

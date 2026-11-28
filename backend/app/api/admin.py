@@ -1,4 +1,5 @@
 import re
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -13,7 +14,7 @@ from app.core.security import COOKIE_NAME, create_access_token, verify_password
 from app.models import Admin, Booking, Equipment, EquipmentInventory
 from app.schemas.booking import AdminBookingOut, booking_to_out
 from app.schemas.catalog import EquipmentCreate, EquipmentOut, EquipmentUpdate, InventoryUpdate, LoginIn
-from app.services import bookings
+from app.services import availability, bookings
 
 router = APIRouter(prefix="/admin")
 
@@ -115,6 +116,23 @@ def update_inventory(
     )
     if not inv:
         raise NotFound("Equipment not found")
+
+    # Lowering stock must not invalidate stock that is already held (BOOK-1).
+    if data.total_quantity < inv.total_quantity:
+        peak, peak_from = availability.peak_held_ahead(db, equipment_id, now=datetime.now(UTC))
+        if data.total_quantity < peak:
+            db.rollback()
+            raise AppError(
+                409,
+                "inventory_below_holds",
+                f"Cannot set stock to {data.total_quantity}: {peak} unit(s) are already held.",
+                {
+                    "requested_total": data.total_quantity,
+                    "peak_held": peak,
+                    "from": peak_from.isoformat() if peak_from else None,
+                },
+            )
+
     inv.total_quantity = data.total_quantity
     db.commit()
     return {"equipment_id": equipment_id, "total_quantity": inv.total_quantity}

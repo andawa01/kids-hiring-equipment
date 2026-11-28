@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -102,8 +102,25 @@ def public_settings(db: Session = Depends(get_db)):
 
 
 @router.post("/bookings", response_model=BookingOut, status_code=201)
-def create_booking(data: BookingCreate, db: Session = Depends(get_db)):
-    booking = bookings.create_booking(db, data)
+def create_booking(
+    data: BookingCreate,
+    response: Response,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+):
+    """Create a booking (a 2-hour hold).
+
+    Send an `Idempotency-Key` header (8-200 chars, e.g. a UUID) to make retries and
+    double-clicks safe: the same key returns the original booking instead of a second one.
+    """
+    if idempotency_key is not None:
+        idempotency_key = idempotency_key.strip()
+        if not 8 <= len(idempotency_key) <= 200:
+            raise AppError(422, "invalid_idempotency_key", "Idempotency-Key must be 8-200 characters.")
+    booking, replayed = bookings.create_booking_idempotent(db, data, key=idempotency_key)
+    if replayed:
+        response.status_code = 200
+        response.headers["Idempotent-Replayed"] = "true"
     return booking_to_out(booking)
 
 

@@ -106,6 +106,23 @@ class BookingStatusHistory(Base):
     booking: Mapped[Booking] = relationship(back_populates="history")
 
 
+class IdempotencyKey(Base, TimestampMixin):
+    """A client-supplied Idempotency-Key mapped to the booking it produced.
+
+    The row is claimed (committed) *before* the booking is created, so two concurrent
+    requests carrying the same key cannot both create a booking. `booking_id` stays null
+    while the first request is still in flight.
+    """
+
+    __tablename__ = "idempotency_keys"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    key: Mapped[str] = mapped_column(String(200), unique=True)
+    request_fingerprint: Mapped[str] = mapped_column(String(64))
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class Payment(Base, TimestampMixin):
     __tablename__ = "payments"
     __table_args__ = (CheckConstraint("amount > 0", name="ck_payment_amount_pos"),)
