@@ -4,6 +4,10 @@
 **Scope:** `partyplay-backend` (FastAPI + SQLAlchemy 2.0 + PostgreSQL API, `backend/` + `docker-compose.yml`)
 **Method:** Full read-through of every source file, schema, migration, test, config and container definition; verification of runtime behaviour against the running dev database (`alembic check`, index/constraint inspection, `pytest`).
 
+> **Follow-up documents:** [`PRODUCT_SCOPE.md`](./PRODUCT_SCOPE.md) maps the client's 10 website
+> requirements to remaining gaps; [`BUILD_PLAN.md`](./BUILD_PLAN.md) is the phased implementation plan.
+> `DOC-1` below is resolved by that file's existence.
+>
 > **Out of scope:** the separate frontend project at `~/projects/partyplay` (Node/React) was **not** reviewed. Items that depend on the client contract (Decimal-as-string, cookie/CORS behaviour, `/api/v1` base URL) are flagged as cross-cutting and should be re-checked there.
 
 ---
@@ -81,12 +85,12 @@ tests/               31 tests incl. real threaded concurrency tests
 
 | ID | Severity | Gap / risk | Evidence | Recommended fix |
 |---|---|---|---|---|
-| BOOK-1 | **High** | `PUT /inventory/{id}` can set stock **below existing holds**; no validation against future/active bookings → silent overbooking | `app/api/admin.py:110` | Reject decreases below peak held units for upcoming dates; return a conflict with details |
+| BOOK-1 | **High** | ~~`PUT /inventory/{id}` can set stock **below existing holds**~~ — **✅ fixed 2026-11-28**: `409 inventory_below_holds` via `peak_held_ahead()` | `app/api/admin.py` | Reject decreases below peak held units for upcoming dates; return a conflict with details |
 | BOOK-2 | **Medium** | A package whose equipment is deactivated (or has no inventory row) can still be booked | `app/services/bookings.py:88` (only filters `Package.is_active`) | Join/validate package items’ equipment `is_active`; block or warn |
 | BOOK-3 | **Low** | Reference generation is check-then-insert with no retry; a rare unique collision becomes a 500 | `app/services/bookings.py:60` | Catch `IntegrityError` and retry (bounded), or use a DB sequence/ULID |
 | BOOK-4 | **Medium** | Customer “upsert by phone” is racy and `customers.phone` is **not unique** → duplicate customers under concurrency | `app/services/bookings.py:88`, `app/models/booking.py` | Unique constraint on normalized phone + `ON CONFLICT` upsert |
 | BOOK-5 | **Low** | Every booking overwrites the stored customer name/email | `app/services/bookings.py` | Treat customer as its own editable record; only fill blanks |
-| BOOK-6 | **High** | No idempotency: client retries/double-clicks create duplicate bookings (and duplicate holds) | `app/api/public.py:101` | Accept `Idempotency-Key`, store key→booking, return the same result |
+| BOOK-6 | **High** | ~~No idempotency~~ — **✅ fixed 2026-11-28**: `Idempotency-Key` on `POST /bookings`, 24h TTL, claimed before insert | `app/api/public.py` | Accept `Idempotency-Key`, store key→booking, return the same result |
 | BOOK-7 | **Medium** | A pending booking whose hold has lapsed can still be **approved** (only availability is re-checked) | `app/services/bookings.py:210` | Reject/expire lapsed pending bookings on approve, or require explicit override |
 | BOOK-8 | **Medium** | Customers cannot cancel or reschedule; only admins can cancel | `app/api/public.py`, `app/services/bookings.py` | Add customer cancel/reschedule with the same reference+phone auth and policy rules |
 | BOOK-9 | **Low** | No automatic `approved → completed` transition after the end date | `app/services/bookings.py` | Add a scheduled completion task alongside `expire_holds` |

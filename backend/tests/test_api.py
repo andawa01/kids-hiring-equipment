@@ -67,6 +67,80 @@ def test_booking_flow_over_http(make_equipment):
     assert client.get(f"/api/v1/bookings/{ref}", params={"phone": "0799999999"}).status_code == 404
 
 
+def test_idempotency_key_replays_the_same_booking(make_equipment):
+    castle = make_equipment("Bouncing Castle", qty=2, price="5000")
+    body = booking_body(castle.id)
+    headers = {"Idempotency-Key": "click-7f3c1a9e"}
+
+    first = client.post("/api/v1/bookings", json=body, headers=headers)
+    assert first.status_code == 201
+
+    replay = client.post("/api/v1/bookings", json=body, headers=headers)
+    assert replay.status_code == 200
+    assert replay.headers["Idempotent-Replayed"] == "true"
+    assert replay.json()["reference"] == first.json()["reference"]
+
+    admin = TestClient(app)
+    login(admin)
+    assert len(admin.get("/api/v1/admin/bookings").json()) == 1
+
+    # the replay did not take a second unit of stock
+    av = client.get(f"/api/v1/equipment/{castle.id}/availability", params={"from": D(0), "to": D(1)}).json()
+    assert [d["available"] for d in av] == [1, 1]
+
+
+def test_idempotency_key_reused_with_a_different_request(make_equipment):
+    castle = make_equipment(qty=5)
+    headers = {"Idempotency-Key": "click-8a2b4c6d"}
+    assert client.post("/api/v1/bookings", json=booking_body(castle.id), headers=headers).status_code == 201
+
+    other = booking_body(castle.id, start=D(5), end=D(6), phone="0722 000 111")
+    r = client.post("/api/v1/bookings", json=other, headers=headers)
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "idempotency_key_reused"
+
+
+def test_idempotency_key_length_is_validated(make_equipment):
+    castle = make_equipment()
+    r = client.post("/api/v1/bookings", json=booking_body(castle.id), headers={"Idempotency-Key": "short"})
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "invalid_idempotency_key"
+
+
+def test_failed_booking_releases_its_idempotency_key(make_equipment):
+    """After a 409 the client may retry with the same key once stock exists."""
+    castle = make_equipment(qty=1)
+    headers = {"Idempotency-Key": "retry-after-conflict"}
+    over = booking_body(castle.id, qty=5)
+    assert client.post("/api/v1/bookings", json=over, headers=headers).status_code == 409
+
+    admin = TestClient(app)
+    login(admin)
+    assert admin.put(f"/api/v1/admin/inventory/{castle.id}", json={"total_quantity": 5}).status_code == 200
+    assert client.post("/api/v1/bookings", json=over, headers=headers).status_code == 201
+
+
+def test_inventory_cannot_be_lowered_below_active_holds(make_equipment):
+    castle = make_equipment("Bouncing Castle", qty=3)
+    client.post("/api/v1/bookings", json=booking_body(castle.id, qty=2))  # pending hold of 2
+
+    admin = TestClient(app)
+    login(admin)
+    r = admin.put(f"/api/v1/admin/inventory/{castle.id}", json={"total_quantity": 1})
+    assert r.status_code == 409
+    err = r.json()["error"]
+    assert err["code"] == "inventory_below_holds"
+    assert err["details"] == {"requested_total": 1, "peak_held": 2, "from": D(0).isoformat()}
+
+    # exactly the held amount is allowed
+    assert admin.put(f"/api/v1/admin/inventory/{castle.id}", json={"total_quantity": 2}).status_code == 200
+
+    # once the hold is released the stock may drop further
+    booking_id = admin.get("/api/v1/admin/bookings").json()[0]["id"]
+    assert admin.post(f"/api/v1/admin/bookings/{booking_id}/reject").status_code == 200
+    assert admin.put(f"/api/v1/admin/inventory/{castle.id}", json={"total_quantity": 1}).status_code == 200
+
+
 def test_validation_error_shape(make_equipment):
     castle = make_equipment()
     body = booking_body(castle.id, start=D(3), end=D(1))

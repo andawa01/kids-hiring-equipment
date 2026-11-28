@@ -39,6 +39,11 @@ See `app/services/availability.py` and `app/services/bookings.py`.
    relevant `equipment_inventory` rows (`SELECT ... FOR UPDATE`, sorted by id to avoid deadlocks).
 5. `approve_booking` re-checks, excluding the booking's own hold.
 6. `python -m app.tasks.expire_holds` tidies lapsed holds; correctness does not depend on it.
+7. `POST /bookings` honours an `Idempotency-Key` header (8–200 chars). A replay inside 24h returns the
+   original booking (`200` + `Idempotent-Replayed: true`) instead of creating a second hold; the key is
+   claimed before the booking is inserted, so concurrent double-clicks cannot both succeed.
+8. `PUT /admin/inventory/{id}` refuses to lower stock below the peak units already held on any upcoming
+   day (`409 inventory_below_holds`), so an admin edit cannot silently create an overbooking.
 
 ## IDs
 
@@ -61,6 +66,9 @@ tests/
 ```
 
 ## Not built yet (next steps)
+
+See [`docs/PRODUCT_SCOPE.md`](../docs/PRODUCT_SCOPE.md) for the requirement-by-requirement gap map and
+[`docs/BUILD_PLAN.md`](../docs/BUILD_PLAN.md) for the phased plan. Summary:
 
 - Admin CRUD for packages, offers, transport providers and site settings
 - Offers/discounts applied in pricing

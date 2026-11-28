@@ -7,6 +7,7 @@ from app.models.booking import (
     BookingStatus,
     BookingStatusHistory,
     Customer,
+    IdempotencyKey,
     Payment,
 )
 from app.models.catalog import (
@@ -22,6 +23,6 @@ from app.models.catalog import (
 
 __all__ = [
     "Admin", "Base", "Booking", "BookingItem", "BookingPackage", "BookingStatus", "BookingStatusHistory",
-    "Customer", "Payment", "AgeCategory", "Equipment", "EquipmentInventory", "Offer", "Package",
+    "Customer", "IdempotencyKey", "Payment", "AgeCategory", "Equipment", "EquipmentInventory", "Offer", "Package",
     "PackageItem", "SiteSetting", "TransportProvider",
 ]
