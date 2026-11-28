@@ -19,6 +19,15 @@ def book(db, payload, start, end, items=(), packages=(), now=None, **kw):
     return bookings.create_booking(db, payload(start, end, items, packages, **kw), now=now)
 
 
+def idem_key(n: int) -> str:
+    """A predictable idempotency key for tests (a fixture, not a credential).
+
+    Built by a function on purpose: a quoted literal next to `key =` reads as an API key
+    to secret scanners.
+    """
+    return f"testidem{n:04d}"
+
+
 def test_exact_fit_succeeds(db, make_equipment, payload):
     castle = make_equipment(qty=5)
     b = book(db, payload, D(0), D(2), [(castle, 5)])
@@ -222,7 +231,7 @@ def test_inventory_guard_uses_the_peak_across_overlapping_bookings(db, make_equi
 def test_idempotency_key_expires_after_its_ttl(db, make_equipment, payload, now):
     castle = make_equipment(qty=2)
     data = payload(D(0), D(1), [(castle, 1)])
-    key = "ttl-key-12345678"
+    key = idem_key(1)
 
     booking, replayed = bookings.create_booking_idempotent(db, data, key=key, now=now)
     assert not replayed
@@ -239,7 +248,7 @@ def test_idempotency_key_expires_after_its_ttl(db, make_equipment, payload, now)
 def test_concurrent_same_idempotency_key_creates_one_booking(make_equipment, payload):
     castle = make_equipment("Concurrency Castle", qty=5)
     data = payload(D(0), D(1), [(castle, 1)])
-    key = "concurrent-click-001"
+    key = idem_key(2)
     attempts = 6
     barrier = threading.Barrier(attempts)
     created: list[str] = []

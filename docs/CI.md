@@ -173,6 +173,11 @@ This gives independent repositories without losing type safety across the bounda
 - The scan runs with full history (`fetch-depth: 0`) so a secret that was
   committed and later deleted is still caught.
 - Never commit `backend/.env`; it is ignored by `.gitignore`.
+- False positives go in `.gitleaksignore` at the repo root, one fingerprint per line
+  (`commit:file:rule-id:line`, or `file:rule-id:line` to ignore it in every commit).
+  Commit-form fingerprints are SHA-pinned, so rewriting history invalidates them.
+- For a fixture that must stay in the source, prefer an inline `# gitleaks:allow` comment
+  on that line: it is content-based and survives rebases.
 
 ## 9. Suggested next CI increments
 
