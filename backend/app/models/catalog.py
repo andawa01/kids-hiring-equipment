@@ -1,4 +1,5 @@
 import enum
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -31,6 +32,7 @@ class Equipment(Base):
     __tablename__ = "equipment"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[str] = mapped_column(String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
     name: Mapped[str] = mapped_column(String(160), index=True)
     description: Mapped[str] = mapped_column(Text, default="")
     category: Mapped[str] = mapped_column(String(80), default="General", index=True)
@@ -72,6 +74,7 @@ class Package(Base):
     __tablename__ = "packages"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[str] = mapped_column(String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
     name: Mapped[str] = mapped_column(String(160), index=True)
     description: Mapped[str] = mapped_column(Text, default="")
     age_category: Mapped[AgeCategory] = mapped_column(enum_col(AgeCategory), index=True)
