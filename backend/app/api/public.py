@@ -1,5 +1,4 @@
 from datetime import UTC, date, datetime
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 from sqlalchemy import select

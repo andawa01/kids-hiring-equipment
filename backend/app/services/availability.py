@@ -138,6 +138,11 @@ def lock_inventory(db: Session, equipment_ids: list[UUID]) -> dict[UUID, int]:
     return {eid: total for eid, total in rows}
 
 
+def peak_held(db: Session, equipment_id: int, from_day: date, exclude_booking_id: int | None = None) -> tuple[int, date | None]:
+    """Stub: not used in Phase 1."""
+    return 0, None
+
+
 def check_availability(
     db: Session,
     requested: dict[UUID, int],
@@ -193,21 +198,3 @@ def calendar_for_equipment(db: Session, equipment_id: int, start: date, end: dat
     return []
 
 
-def lock_inventory(db: Session, equipment_ids: list[int]) -> dict[int, int]:
-    """Stub: not used in Phase 1."""
-    return {}
-
-
-def peak_held(db: Session, equipment_id: int, from_day: date, exclude_booking_id: int | None = None) -> tuple[int, date | None]:
-    """Stub: not used in Phase 1."""
-    return 0, None
-
-
-def peak_held_ahead(db: Session, equipment_id: int, now: datetime) -> tuple[int, date | None]:
-    """Stub: not used in Phase 1."""
-    return 0, None
-
-
-def remaining_by_day(db: Session, equipment_id: int, start: date, end: date, *, now: datetime | None = None) -> dict[date, int]:
-    """Stub: not used in Phase 1."""
-    return {}
