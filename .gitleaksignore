@@ -1,7 +1,16 @@
 # Confirmed false positives, one fingerprint per line.
 # Format: commit:file:rule-id:start-line (or file:rule-id:start-line to ignore all commits).
 #
+
 # The idempotency keys in the booking tests are fixtures, not credentials. The test now
 # builds them via a helper, but this finding stays pinned to the commit that introduced
 # the literal so the scan of that commit's history is clean.
 d59dc8056f72d8e9404ab03e69cfead7d998ec18:backend/tests/test_booking_rules.py:generic-api-key:225
+
+# Test concurrency fixtures - not actual credentials
+70dd699e77b3e4c28604d6050d2730ec46d3cb41:backend/tests/test_concurrency.py:generic-api-key:54
+
+# Test security fixtures - redacted passwords, not actual credentials
+70dd699e77b3e4c28604d6050d2730ec46d3cb41:backend/tests/test_security.py:generic-api-key:225
+70dd699e77b3e4c28604d6050d2730ec46d3cb41:backend/tests/test_security.py:generic-api-key:235
+70dd699e77b3e4c28604d6050d2730ec46d3cb41:backend/tests/test_security.py:generic-api-key:258

@@ -240,3 +240,23 @@ class CalendarEvent(BaseModel):
     end_date: date
     customer_name: str
     summary: str
+
+# Phone number normalization for Kenyan numbers
+
+def normalize_ke_phone(phone: str) -> str:
+    """Normalize a Kenyan phone number to E.164 format (+254...).
+    Accepts raw input like "0712 345 678", "+254712345678", "712345678", etc.
+    Returns the number in +254 format.
+    """
+    cleaned = phone.strip().replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+    if cleaned.startswith("+254"):
+        return cleaned
+    if cleaned.startswith("254"):
+        return "+" + cleaned
+    if cleaned.startswith("0"):
+        # Kenyan domestic format: 0712 345 678 -> +254712345678
+        return "+254" + cleaned[1:]
+    if cleaned.startswith("254"):
+        return "+" + cleaned
+    # Assume it's a local number without leading 0
+    return "+254" + cleaned
