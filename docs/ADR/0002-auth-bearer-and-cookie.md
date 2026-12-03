@@ -1,0 +1,2 @@
+# ADR 2: Bearer token and HttpOnly cookie, with CSRF for the cookie
+**Decision.** Login returns a bearer token and also sets an HttpOnly session cookie. Cookie-authenticated writes require a double-submit CSRF token and an allowed Origin. **Why.** A token kept in JavaScript storage can be stolen by an XSS bug; an HttpOnly cookie cannot. Bearer remains for tools and mobile. **Revocation.** Each token has a `jti` (denylist on logout) and the admin has a `token_version` (bumped on password change/deactivation/logout-all).

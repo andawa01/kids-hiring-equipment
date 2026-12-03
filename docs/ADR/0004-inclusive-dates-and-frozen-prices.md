@@ -1,0 +1,2 @@
+# ADR 4: Inclusive dates, and a booking keeps its own copy of prices and contents
+**Decision.** `end_date` is the last day the customer has the items. Prices, discounts, tax and package contents are copied into the booking. **Why.** Same-day turnarounds are unambiguous (a booking ending the 12th and one starting the 13th are back-to-back), and later price or package edits never change an agreed booking. Customers may reschedule only to dates of the same length so the agreed price stays valid.

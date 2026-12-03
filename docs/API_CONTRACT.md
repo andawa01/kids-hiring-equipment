@@ -1,0 +1,52 @@
+# API contract
+
+Base URL **`/api/v1`**. The older `/api/*` still answers but carries `Deprecation: true` and a `Link` to the new address; it will be removed in a future major version.
+Interactive docs at `/docs` (switched off in production, or enable with `DOCS_ENABLED=true`).
+
+## Conventions
+| Topic | Rule |
+|---|---|
+| Errors | always `{"detail": "...", "code": "machine_code", "request_id": "..."}`; validation errors add `"errors":[{"field","message"}]`; stock problems add `"shortages"` |
+| Lists | `{"items":[...], "total": N, "limit": L, "offset": O}`; `?limit=` (1-200, default 50) and `?offset=` |
+| Money | JSON **numbers** with 2 decimals (`3500.0`), currency in `currency` (KES) |
+| Dates | ISO `YYYY-MM-DD`; rental days are **inclusive**; timestamps are UTC ISO-8601 |
+| Updates | `PATCH` with only the fields that change (`PUT` is accepted as an alias) |
+| Request id | send `X-Request-ID` or one is generated; it is returned in the header and in every error body |
+| Caching | public catalogue GETs carry `ETag`/`Cache-Control`; send `If-None-Match` for `304`. Availability, bookings and admin are never cached |
+| Rate limits | `429` with `Retry-After` seconds and `code: rate_limited` |
+
+## Authentication (admin)
+`POST /auth/login {email, password, otp?}` returns `{access_token, expires_at, csrf_token}` **and** sets an HttpOnly session cookie.
+* **Bearer:** `Authorization: Bearer <access_token>`. No CSRF concerns.
+* **Cookie:** the browser sends it automatically. For `POST/PATCH/PUT/DELETE` also send `X-CSRF-Token: <csrf_token>` (also in the readable `pp_csrf` cookie) from an allowed origin, or you get `403 csrf_failed`. Use `fetch(..., {credentials: "include"})`.
+* `POST /auth/logout` ends the session now; `/auth/logout-all` ends all; changing the password signs out other devices.
+* Roles: `owner` (everything, incl. `/admin/admins`) and `staff` (everything else in `/admin`).
+
+## Customer flow
+```bash
+# 1. price it (nothing is reserved)
+curl -X POST $API/bookings/quote -H 'Content-Type: application/json' -d '{
+  "items":[{"equipment_id":1,"quantity":2}],"start_date":"2026-12-20","end_date":"2026-12-22"}'
+
+# 2. request it. Send an Idempotency-Key so a retry can never create a second booking
+curl -X POST $API/bookings -H 'Content-Type: application/json' -H 'Idempotency-Key: 6f1c2c1e-...' -d '{
+  "items":[{"equipment_id":1,"quantity":2}],"start_date":"2026-12-20","end_date":"2026-12-22",
+  "customer":{"full_name":"Jane Mwangi","phone":"0712345678","email":"jane@example.com"},
+  "fulfilment":"pickup"}'
+#   201 first time; 200 + header Idempotent-Replay: true when repeated; 409 not_available if stock is short
+
+# 3. later: look it up / change it. Reference + phone go in the BODY (never the URL)
+curl -X POST $API/bookings/lookup     -d '{"reference":"PP-ABCD2345","phone":"0712345678"}' -H 'Content-Type: application/json'
+curl -X POST $API/bookings/reschedule -d '{"reference":"...","phone":"...","start_date":"...","end_date":"..."}' -H 'Content-Type: application/json'  # same number of days
+curl -X POST $API/bookings/cancel     -d '{"reference":"...","phone":"...","reason":"..."}' -H 'Content-Type: application/json'
+curl -X POST $API/bookings/pay/mpesa  -d '{"reference":"...","phone":"..."}' -H 'Content-Type: application/json'                         # needs M-Pesa configured
+```
+
+## Frequently met error codes
+`not_available` (409, with `shortages`) · `closed_date`, `too_soon`, `too_far_ahead`, `past_date` (422) · `hold_expired` (409) · `cancellation_closed`, `reschedule_closed` (409) · `length_mismatch` (422) · `idempotency_mismatch` (422) · `idempotency_in_progress` (409) · `stock_below_holds` (409) · `duplicate_payment` (409) · `overpayment` (422) · `weak_password` (422) · `invalid_credentials`, `otp_required`, `invalid_otp` (401) · `csrf_failed` (403) · `rate_limited` (429) · `validation_error` (422).
+
+## Versioning policy
+Backwards-compatible additions (new fields, endpoints, error codes) are made within `/api/v1`. Breaking changes ship as `/api/v2`, with `/api/v1` kept for at least 6 months and marked `Deprecation`. Clients must ignore unknown fields.
+
+## For the frontend developer: what changed from the first version
+`/api` → `/api/v1` · lists are now `{items,…}` · `PUT` → `PATCH` · booking lookup is `POST /bookings/lookup` · `Idempotency-Key` header on booking creation · new fields `currency`, `tax_amount`, `payment_status`, `contact_name`, package `is_bookable`.

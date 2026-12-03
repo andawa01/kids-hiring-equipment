@@ -1,0 +1,2 @@
+# ADR 3: A `booking_demand` table for availability
+**Decision.** Each booking stores how many units of each piece of equipment it needs (packages expanded) in `booking_demand`. **Why.** Availability then needs one narrow indexed query and a linear sweep, instead of loading and expanding every overlapping booking and its JSON package contents. **Cost.** The table must be kept in step with the booking (done in one place, `set_demand_rows`; migration 0002 backfills existing bookings).

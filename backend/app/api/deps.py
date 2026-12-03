@@ -1,18 +1,42 @@
-from fastapi import Cookie, Depends
+import re
+from typing import Annotated
+
+from fastapi import Depends, Header, Request, Response
 from sqlalchemy.orm import Session
 
-from app.core.db import get_db
-from app.core.errors import AppError
-from app.core.security import COOKIE_NAME, decode_access_token
-from app.models import Admin
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.errors import DomainError
+from app.core.net import client_ip
+from app.core.security import get_current_admin, require_owner
+from app.models.admin import Admin
+
+DbDep = Annotated[Session, Depends(get_db)]
+AdminDep = Annotated[Admin, Depends(get_current_admin)]
+OwnerDep = Annotated[Admin, Depends(require_owner)]
+
+_KEY = re.compile(r"^[A-Za-z0-9_\-:.]{8,80}$")
 
 
-def get_current_admin(
-    db: Session = Depends(get_db),
-    token: str | None = Cookie(default=None, alias=COOKIE_NAME),
-) -> Admin:
-    admin_id = decode_access_token(token) if token else None
-    admin = db.get(Admin, admin_id) if admin_id else None
-    if admin is None or not admin.is_active:
-        raise AppError(401, "unauthorized", "Please log in.")
-    return admin
+def idempotency_key(
+    idempotency_key: Annotated[
+        str | None, Header(description="Optional. Send a unique value (e.g. a UUID) so retries never create duplicates.")
+    ] = None,
+) -> str | None:
+    if idempotency_key is None:
+        return None
+    if not _KEY.match(idempotency_key):
+        raise DomainError("Idempotency-Key must be 8-80 characters: letters, numbers, - _ : .", 422, "invalid_idempotency_key")
+    return idempotency_key
+
+
+IdemKey = Annotated[str | None, Depends(idempotency_key)]
+
+
+def ip_of(request: Request) -> str:
+    return client_ip(request)
+
+
+def created(response: Response, location: str) -> None:
+    """201 responses tell the client where the new thing lives (API-13)."""
+    response.headers["Location"] = f"{settings.api_prefix}{location}"

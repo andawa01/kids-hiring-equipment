@@ -1,110 +1,143 @@
 import enum
-import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, TimestampMixin
+from app.core.database import Base, enum_check, enum_col
 
 
-class AgeCategory(enum.StrEnum):
+class AgeCategory(str, enum.Enum):
     KIDS = "kids"
-    TEENS = "teens"
+    TEENAGERS = "teenagers"
     YOUTHS = "youths"
     ADULTS = "adults"
     ELDERLY = "elderly"
 
 
-class Equipment(Base, TimestampMixin):
-    __tablename__ = "equipment"
-    __table_args__ = (CheckConstraint("price_per_day >= 0", name="ck_equipment_price_nonneg"),)
+class DiscountType(str, enum.Enum):
+    PERCENT = "percent"
+    FIXED = "fixed"
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(200))
-    slug: Mapped[str] = mapped_column(String(220), unique=True)
+
+class OfferScope(str, enum.Enum):
+    ALL = "all"  # whole booking
+    EQUIPMENT = "equipment"  # equipment lines (one item, or all equipment if no target)
+    PACKAGE = "package"  # package lines (one package, or all packages if no target)
+
+
+class Equipment(Base):
+    __tablename__ = "equipment"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), index=True)
     description: Mapped[str] = mapped_column(Text, default="")
-    image_url: Mapped[str | None] = mapped_column(String(500))
-    category: Mapped[str | None] = mapped_column(String(80))
+    category: Mapped[str] = mapped_column(String(80), default="General", index=True)
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    gallery: Mapped[list] = mapped_column(JSON, default=list)
     price_per_day: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     inventory: Mapped["EquipmentInventory"] = relationship(
-        back_populates="equipment", uselist=False, cascade="all, delete-orphan"
+        back_populates="equipment", uselist=False, cascade="all, delete-orphan", lazy="joined"
     )
 
+    __table_args__ = (CheckConstraint("price_per_day >= 0", name="ck_equipment_price_nonneg"),)
 
-class EquipmentInventory(Base, TimestampMixin):
+    @property
+    def total_units(self) -> int:
+        return self.inventory.total_units if self.inventory else 0
+
+
+class EquipmentInventory(Base):
+    """How many physical units of each item the business owns.
+    This row is locked while a booking is checked, which serialises
+    competing requests and is what makes double-booking impossible."""
+
     __tablename__ = "equipment_inventory"
-    __table_args__ = (CheckConstraint("total_quantity >= 0", name="ck_inventory_qty_nonneg"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    equipment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("equipment.id", ondelete="CASCADE"), unique=True)
-    total_quantity: Mapped[int] = mapped_column(Integer, default=0)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    equipment_id: Mapped[int] = mapped_column(ForeignKey("equipment.id", ondelete="CASCADE"), unique=True)
+    total_units: Mapped[int] = mapped_column(default=1)
 
     equipment: Mapped[Equipment] = relationship(back_populates="inventory")
 
+    __table_args__ = (CheckConstraint("total_units >= 0", name="ck_inventory_units_nonneg"),)
 
-class Package(Base, TimestampMixin):
-    """A bundle of equipment sold at one flat price per booking."""
 
+class Package(Base):
     __tablename__ = "packages"
-    __table_args__ = (CheckConstraint("price >= 0", name="ck_package_price_nonneg"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(200))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), index=True)
     description: Mapped[str] = mapped_column(Text, default="")
-    age_category: Mapped[str] = mapped_column(String(20))
+    age_category: Mapped[AgeCategory] = mapped_column(enum_col(AgeCategory), index=True)
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
-    items: Mapped[list["PackageItem"]] = relationship(back_populates="package", cascade="all, delete-orphan")
+    items: Mapped[list["PackageItem"]] = relationship(
+        back_populates="package", cascade="all, delete-orphan", lazy="selectin", order_by="PackageItem.id"
+    )
+
+    __table_args__ = (
+        CheckConstraint("price >= 0", name="ck_package_price_nonneg"),
+        enum_check("age_category", AgeCategory, "ck_packages_age_category"),
+    )
+
+    @property
+    def is_bookable(self) -> bool:
+        """False if any item is switched off or the package needs more units than the business owns."""
+        return bool(self.items) and all(i.equipment.is_active and i.equipment.total_units >= i.quantity for i in self.items)
 
 
 class PackageItem(Base):
     __tablename__ = "package_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    package_id: Mapped[int] = mapped_column(ForeignKey("packages.id", ondelete="CASCADE"), index=True)
+    equipment_id: Mapped[int] = mapped_column(ForeignKey("equipment.id", ondelete="RESTRICT"), index=True)
+    quantity: Mapped[int] = mapped_column(default=1)
+
+    package: Mapped[Package] = relationship(back_populates="items")
+    equipment: Mapped[Equipment] = relationship(lazy="joined")
+
     __table_args__ = (
         CheckConstraint("quantity > 0", name="ck_package_item_qty_pos"),
         UniqueConstraint("package_id", "equipment_id", name="uq_package_equipment"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    package_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("packages.id", ondelete="CASCADE"))
-    equipment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("equipment.id"))
-    quantity: Mapped[int] = mapped_column(Integer, default=1)
-
-    package: Mapped[Package] = relationship(back_populates="items")
-    equipment: Mapped[Equipment] = relationship()
+    @property
+    def equipment_name(self) -> str:
+        return self.equipment.name if self.equipment else ""
 
 
-class Offer(Base, TimestampMixin):
+class Offer(Base):
     __tablename__ = "offers"
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    title: Mapped[str] = mapped_column(String(200))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(160))
     description: Mapped[str] = mapped_column(Text, default="")
-    discount_type: Mapped[str] = mapped_column(String(10), default="percent")  # percent | fixed
-    discount_value: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)
-    starts_on: Mapped[date | None] = mapped_column(Date)
-    ends_on: Mapped[date | None] = mapped_column(Date)
+    discount_type: Mapped[DiscountType] = mapped_column(enum_col(DiscountType))
+    discount_value: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    applies_to: Mapped[OfferScope] = mapped_column(enum_col(OfferScope), default=OfferScope.ALL)
+    max_discount: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)  # cap for percentage offers
+    min_subtotal: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)  # offer needs at least this amount
+    equipment_id: Mapped[int | None] = mapped_column(ForeignKey("equipment.id", ondelete="CASCADE"), nullable=True, index=True)
+    package_id: Mapped[int | None] = mapped_column(ForeignKey("packages.id", ondelete="CASCADE"), nullable=True, index=True)
+    starts_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    ends_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
-
-class TransportProvider(Base, TimestampMixin):
-    __tablename__ = "transport_providers"
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(120))
-    phone: Mapped[str] = mapped_column(String(20))
-    area: Mapped[str | None] = mapped_column(String(200))
-    type: Mapped[str] = mapped_column(String(20), default="driver")  # driver | boda
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-
-
-class SiteSetting(Base, TimestampMixin):
-    __tablename__ = "site_settings"
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    key: Mapped[str] = mapped_column(String(80), unique=True)
-    value: Mapped[str] = mapped_column(Text, default="")
+    __table_args__ = (
+        CheckConstraint("discount_value >= 0", name="ck_offer_value_nonneg"),
+        enum_check("discount_type", DiscountType, "ck_offers_discount_type"),
+        enum_check("applies_to", OfferScope, "ck_offers_applies_to"),
+    )

@@ -1,0 +1,47 @@
+[project]
+name = "partyplay-backend"
+version = "2.0.0"
+description = "PartyPlay equipment-hire API (FastAPI + PostgreSQL)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::sqlalchemy.exc.SAWarning", "ignore::DeprecationWarning"]
+addopts = "-p no:logging"
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/seed.py", "app/create_admin.py"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM"]
+ignore = [
+  "B008",   # FastAPI uses Depends()/Query() in argument defaults on purpose
+  "UP042",  # (str, Enum) is fine
+  "S101",   # asserts are used in tests
+  "SIM108", "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B", "E731", "SIM", "UP", "C4"]
+"app/seed.py" = ["S"]
+"app/models/*" = ["UP037", "UP040"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = true
+disallow_untyped_defs = false
+exclude = ["alembic/", "tests/"]
+plugins = []
