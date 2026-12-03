@@ -87,7 +87,7 @@ class MpesaClient:
         except (httpx.HTTPError, ValueError):
             raise MpesaError("M-Pesa is not reachable right now. Please try again.") from None
         if r.status_code != 200 or str(data.get("ResponseCode")) != "0":
-            raise MpesaError(data.get("errorMessage") or data.get("ResponseDescription") or "M-Pesa rejected the request.")
+            raise MpesaError(data.get("errorMessage") or data.get("ResponseDescription") or "M-Pesa rejected the request.")  # noqa: E501
         return data
 
 

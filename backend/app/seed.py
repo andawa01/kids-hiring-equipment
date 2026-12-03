@@ -69,7 +69,7 @@ def seed_demo(db) -> None:
         db.add(e)
         return e
 
-    castle = eq("Bouncing Castle (Medium)", "Bouncing Castles", "3500", 5, "12ft x 12ft inflatable castle, fits 8 kids.")
+    castle = eq("Bouncing Castle (Medium)", "Bouncing Castles", "3500", 5, "12ft x 12ft inflatable castle, fits 8 kids.")  # noqa: E501
     slide = eq("Giant Inflatable Slide", "Slides", "4500", 2, "Big fun for energetic kids.")
     pit = eq("Ball Pit with 500 Balls", "Soft Play", "2000", 3, "Safe, colourful and easy to set up.")
     table = eq("Kids Table & Chairs Set", "Party Essentials", "800", 10, "Seats 6 children.")
@@ -97,9 +97,9 @@ def seed_demo(db) -> None:
         "Castle, slide, ball pit and tables.",
         [(castle, 1), (slide, 1), (pit, 1), (table, 3)],
     )
-    pkg("Teen Hangout", AgeCategory.TEENAGERS, "9000", "Slide, sound system and tent.", [(slide, 1), (music, 1), (tent, 1)])
-    pkg("Youth Fun Day", AgeCategory.YOUTHS, "10000", "Tent, sound system and a castle.", [(tent, 1), (music, 1), (castle, 1)])
-    pkg("Adults Garden Party", AgeCategory.ADULTS, "8000", "Tent, sound system and tables.", [(tent, 1), (music, 1), (table, 4)])
+    pkg("Teen Hangout", AgeCategory.TEENAGERS, "9000", "Slide, sound system and tent.", [(slide, 1), (music, 1), (tent, 1)])  # noqa: E501
+    pkg("Youth Fun Day", AgeCategory.YOUTHS, "10000", "Tent, sound system and a castle.", [(tent, 1), (music, 1), (castle, 1)])  # noqa: E501
+    pkg("Adults Garden Party", AgeCategory.ADULTS, "8000", "Tent, sound system and tables.", [(tent, 1), (music, 1), (table, 4)])  # noqa: E501
     pkg(
         "Golden Years Gathering",
         AgeCategory.ELDERLY,
@@ -132,11 +132,11 @@ def seed_demo(db) -> None:
     db.flush()
     db.add(
         TransportProvider(
-            name="Sample Driver", kind=TransportKind.DRIVER, phone="+254700000001", areas_served="Kisumu town, Milimani, Mamboleo"
+            name="Sample Driver", kind=TransportKind.DRIVER, phone="+254700000001", areas_served="Kisumu town, Milimani, Mamboleo"  # noqa: E501
         )
     )
     db.add(
-        TransportProvider(name="Sample Boda", kind=TransportKind.BODA, phone="+254700000002", areas_served="Within Kisumu CBD")
+        TransportProvider(name="Sample Boda", kind=TransportKind.BODA, phone="+254700000002", areas_served="Within Kisumu CBD")  # noqa: E501
     )
     db.commit()
     print("Demo equipment, packages, offers and transport contacts created")

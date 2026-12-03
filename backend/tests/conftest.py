@@ -124,7 +124,7 @@ def booking_payload(items, start=10, end=12, phone="0712345678", name="Jane Mwan
 
 def book(client, eq_id, qty, **kw):
     headers = kw.pop("headers", None)
-    return client.post(f"{API}/bookings", json=booking_payload([{"equipment_id": eq_id, "quantity": qty}], **kw), headers=headers)
+    return client.post(f"{API}/bookings", json=booking_payload([{"equipment_id": eq_id, "quantity": qty}], **kw), headers=headers)  # noqa: E501
 
 
 def booking_id(client, headers, reference):

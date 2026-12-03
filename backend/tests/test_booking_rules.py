@@ -30,7 +30,7 @@ def test_rejected_and_cancelled_release_stock(client, admin_headers):
     first = book(client, eq["id"], 2).json()
     assert book(client, eq["id"], 1, phone="0700000001").status_code == 409
     bid = admin_id(client, admin_headers, first["reference"])
-    assert client.post(f"{API}/admin/bookings/{bid}/reject", headers=admin_headers, json={"note": "Sorry"}).status_code == 200
+    assert client.post(f"{API}/admin/bookings/{bid}/reject", headers=admin_headers, json={"note": "Sorry"}).status_code == 200  # noqa: E501
     second = book(client, eq["id"], 2, phone="0700000002")
     assert second.status_code == 201
     bid2 = admin_id(client, admin_headers, second.json()["reference"])
@@ -232,7 +232,7 @@ def test_payments_dashboard_and_calendar(client, admin_headers):
 def test_availability_calendar_endpoint(client, admin_headers):
     eq = make_equipment(client, admin_headers, units=3)
     book(client, eq["id"], 2, start=5, end=6)
-    days = client.get(f"{API}/equipment/{eq['id']}/availability", params={"start": future(4), "end": future(7)}).json()["days"]
+    days = client.get(f"{API}/equipment/{eq['id']}/availability", params={"start": future(4), "end": future(7)}).json()["days"]  # noqa: E501
     assert [d["available_units"] for d in days] == [3, 1, 1, 3]
 
 

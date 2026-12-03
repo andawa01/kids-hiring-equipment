@@ -23,7 +23,7 @@ def test_retried_request_returns_the_same_booking_not_a_duplicate(client, admin_
     assert first.status_code == 201 and again.status_code == 200
     assert again.headers["Idempotent-Replay"] == "true" and again.json()["reference"] == first.json()["reference"]
     assert client.get(f"{API}/admin/bookings", headers=admin_headers).json()["total"] == 1
-    days = client.get(f"{API}/equipment/{eq['id']}/availability", params={"start": future(10), "end": future(10)}).json()["days"]
+    days = client.get(f"{API}/equipment/{eq['id']}/availability", params={"start": future(10), "end": future(10)}).json()["days"]  # noqa: E501
     assert days[0]["available_units"] == 3  # stock used ONCE, not twice
     other = booking_payload(ITEMS(eq, 1), phone="0799999999")
     r = client.post(f"{API}/bookings", json=other, headers=h)
@@ -48,8 +48,8 @@ def test_customer_can_reschedule_to_dates_of_the_same_length(client, admin_heade
     book(client, eq["id"], 1, start=20, end=22, phone="0700000002")
     who = {"reference": ref, "phone": "0712345678"}
     moved = client.post(f"{API}/bookings/reschedule", json={**who, "start_date": future(30), "end_date": future(32)})
-    assert moved.status_code == 200 and moved.json()["start_date"] == future(30) and moved.json()["reschedule_count"] == 1
-    assert book(client, eq["id"], 1, start=10, end=12, phone="0700000003").status_code == 201  # old dates are free again
+    assert moved.status_code == 200 and moved.json()["start_date"] == future(30) and moved.json()["reschedule_count"] == 1  # noqa: E501
+    assert book(client, eq["id"], 1, start=10, end=12, phone="0700000003").status_code == 201  # old dates are free again  # noqa: E501
     r = client.post(f"{API}/bookings/reschedule", json={**who, "start_date": future(40), "end_date": future(41)})
     assert r.status_code == 422 and r.json()["code"] == "length_mismatch"
     r = client.post(f"{API}/bookings/reschedule", json={**who, "start_date": future(20), "end_date": future(22)})
@@ -92,7 +92,7 @@ def test_closed_dates_block_pickup_and_return_days(client, admin_headers):
     )
     assert r.status_code == 201 and r.headers["Location"]
     blocked = book(client, eq["id"], 1, start=10, end=12)
-    assert blocked.status_code == 422 and blocked.json()["code"] == "closed_date" and "Public holiday" in blocked.json()["detail"]
+    assert blocked.status_code == 422 and blocked.json()["code"] == "closed_date" and "Public holiday" in blocked.json()["detail"]  # noqa: E501
     assert book(client, eq["id"], 1, start=9, end=11, phone="0700000002").status_code == 422  # return day is closed
     assert book(client, eq["id"], 1, start=12, end=13, phone="0700000003").status_code == 201
     assert client.get(f"{API}/closed-dates").json()[0]["reason"] == "Public holiday"
@@ -102,7 +102,7 @@ def test_closed_dates_block_pickup_and_return_days(client, admin_headers):
 
 def test_lead_time_and_booking_horizon_are_configurable(client, admin_headers):
     eq = make_equipment(client, admin_headers, units=9)
-    client.patch(f"{API}/admin/settings", headers=admin_headers, json={"min_lead_hours": "48", "max_advance_days": "30"})
+    client.patch(f"{API}/admin/settings", headers=admin_headers, json={"min_lead_hours": "48", "max_advance_days": "30"})  # noqa: E501
     r = book(client, eq["id"], 1, start=1, end=1)
     assert r.status_code == 422 and r.json()["code"] == "too_soon"
     assert book(client, eq["id"], 1, start=2, end=3, phone="0700000002").status_code == 201
@@ -119,9 +119,9 @@ def test_stock_cannot_be_lowered_below_what_is_already_promised(client, admin_he
     r = client.patch(f"{API}/admin/equipment/{eq['id']}", headers=admin_headers, json={"total_units": 2})
     assert r.status_code == 409 and r.json()["code"] == "stock_below_holds"
     assert r.json()["peak_held"] == 3 and r.json()["first_day"] == future(10)
-    assert client.patch(f"{API}/admin/equipment/{eq['id']}", headers=admin_headers, json={"total_units": 3}).status_code == 200
+    assert client.patch(f"{API}/admin/equipment/{eq['id']}", headers=admin_headers, json={"total_units": 3}).status_code == 200  # noqa: E501
     assert (
-        client.patch(f"{API}/admin/equipment/{eq['id']}", headers=admin_headers, json={"total_units": 20}).json()["total_units"]
+        client.patch(f"{API}/admin/equipment/{eq['id']}", headers=admin_headers, json={"total_units": 20}).json()["total_units"]  # noqa: E501
         == 20
     )
 
@@ -130,7 +130,7 @@ def test_stock_cannot_be_lowered_below_what_is_already_promised(client, admin_he
 def test_one_customer_per_phone_and_each_booking_keeps_its_own_contact_details(client, admin_headers):
     eq = make_equipment(client, admin_headers, units=9)
     a = client.post(
-        f"{API}/bookings", json={**booking_payload(ITEMS(eq)), "customer": {"full_name": "Jane Mwangi", "phone": "0712345678"}}
+        f"{API}/bookings", json={**booking_payload(ITEMS(eq)), "customer": {"full_name": "Jane Mwangi", "phone": "0712345678"}}  # noqa: E501
     )
     b = client.post(
         f"{API}/bookings",
@@ -143,7 +143,7 @@ def test_one_customer_per_phone_and_each_booking_keeps_its_own_contact_details(c
     rows = client.get(f"{API}/admin/bookings", headers=admin_headers).json()["items"]
     assert len({r["customer"]["id"] for r in rows}) == 1  # same phone = same customer
     customer = rows[0]["customer"]
-    assert customer["full_name"] == "Jane Mwangi" and customer["email"] == "jane@new.com"  # name kept, blank email filled
+    assert customer["full_name"] == "Jane Mwangi" and customer["email"] == "jane@new.com"  # name kept, blank email filled  # noqa: E501
     assert {r["contact_name"] for r in rows} == {"Jane Mwangi", "Mama Jane"}  # each booking remembers what was typed
     assert (
         client.post(
@@ -193,13 +193,13 @@ def test_packages_must_be_bookable(client, admin_headers):
         },
     )
     assert (
-        too_big.status_code == 422 and too_big.json()["code"] == "invalid_package" and "only 2 exist" in too_big.json()["detail"]
+        too_big.status_code == 422 and too_big.json()["code"] == "invalid_package" and "only 2 exist" in too_big.json()["detail"]  # noqa: E501
     )
     assert (
         client.post(
             f"{API}/admin/packages",
             headers=admin_headers,
-            json={"name": "Free", "age_category": "kids", "price": 0, "items": [{"equipment_id": castle["id"], "quantity": 1}]},
+            json={"name": "Free", "age_category": "kids", "price": 0, "items": [{"equipment_id": castle["id"], "quantity": 1}]},  # noqa: E501
         ).status_code
         == 422
     )
@@ -207,7 +207,7 @@ def test_packages_must_be_bookable(client, admin_headers):
         client.post(
             f"{API}/admin/packages",
             headers=admin_headers,
-            json={"name": "Ghost", "age_category": "kids", "price": 10, "items": [{"equipment_id": 999, "quantity": 1}]},
+            json={"name": "Ghost", "age_category": "kids", "price": 10, "items": [{"equipment_id": 999, "quantity": 1}]},  # noqa: E501
         ).status_code
         == 422
     )
@@ -247,9 +247,10 @@ def test_packages_must_be_bookable(client, admin_headers):
 # ------------------------------------------------------------------ BOOK-10 / BOOK-17 offers, tax, currency
 def test_offer_caps_thresholds_tax_and_currency(client, admin_headers):
     eq = make_equipment(client, admin_headers, price=1000, units=9)
-    quote = lambda: client.post(
-        f"{API}/bookings/quote", json={"items": ITEMS(eq, 2), "start_date": future(10), "end_date": future(12)}
-    ).json()  # noqa: E731
+    def quote():
+        return client.post(
+            f"{API}/bookings/quote", json={"items": ITEMS(eq, 2), "start_date": future(10), "end_date": future(12)}
+        ).json()  # noqa: E731
     assert quote()["subtotal"] == 6000
     client.post(
         f"{API}/admin/offers",
@@ -277,7 +278,7 @@ def test_offer_caps_thresholds_tax_and_currency(client, admin_headers):
     assert quote()["booking_discount"] == 300  # threshold not met: only the first offer applies
     client.patch(f"{API}/admin/settings", headers=admin_headers, json={"tax_percent": "16"})
     q = quote()
-    assert q["currency"] == "KES" and q["tax_percent"] == 16 and q["tax"] == 912 and q["total"] == 6612  # (6000-300) * 1.16
+    assert q["currency"] == "KES" and q["tax_percent"] == 16 and q["tax"] == 912 and q["total"] == 6612  # (6000-300) * 1.16  # noqa: E501
     ref = client.post(f"{API}/bookings", json=booking_payload(ITEMS(eq, 2))).json()
     assert ref["total_amount"] == 6612 and ref["tax_amount"] == 912 and ref["booking_offer_title"] == "50% up to 300"
     bad = client.patch(f"{API}/admin/offers/1", headers=admin_headers, json={"discount_value": 500})  # >100% percentage

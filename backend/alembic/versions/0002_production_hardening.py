@@ -4,9 +4,10 @@ Revision ID: 0002
 Revises: 0001
 Create Date: 2026-11-29 12:12:34.201899
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = '0002'
 down_revision = '0001'
@@ -223,7 +224,7 @@ def downgrade() -> None:
         for table in UPDATED_AT_TABLES:
             op.execute(f"DROP TRIGGER IF EXISTS trg_{table}_updated_at ON {table}")
         op.execute("DROP FUNCTION IF EXISTS set_updated_at()")
-    for table, column, name, values in reversed(CHECKS):
+    for table, _column, name, _values in reversed(CHECKS):
         with op.batch_alter_table(table, schema=None) as batch_op:
             batch_op.drop_constraint(name, type_="check")
     # ---- reverse of the generated schema changes ---------------------------------------------------------------

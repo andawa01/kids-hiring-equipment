@@ -14,7 +14,7 @@ log = logging.getLogger("partyplay.payments")
 
 @router.post("/mpesa/callback/{secret}", include_in_schema=False)
 async def mpesa_callback(secret: str, request: Request, db: DbDep):
-    """Called by Safaricom. The secret in the URL keeps strangers out; the answer is always 'accepted' so Safaricom stops retrying."""
+    """Called by Safaricom. The secret in the URL keeps strangers out; response is always accepted."""
     if not settings.mpesa_callback_secret or not hmac.compare_digest(secret, settings.mpesa_callback_secret):
         raise NotFound()
     try:

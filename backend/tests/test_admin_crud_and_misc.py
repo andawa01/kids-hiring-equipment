@@ -19,10 +19,10 @@ def test_transport_crud_and_tap_to_call(client, admin_headers):
     assert r.status_code == 201 and r.json()["tel_link"] == "tel:+254712000111"
     tid = r.json()["id"]
     client.post(
-        f"{API}/admin/transport", headers=admin_headers, json={"name": "Driver Dan", "kind": "driver", "phone": "0700111222"}
+        f"{API}/admin/transport", headers=admin_headers, json={"name": "Driver Dan", "kind": "driver", "phone": "0700111222"}  # noqa: E501
     )
     assert client.get(f"{API}/transport", params={"kind": "boda"}).json()["total"] == 1
-    assert client.patch(f"{API}/admin/transport/{tid}", headers=admin_headers, json={"is_active": False}).status_code == 200
+    assert client.patch(f"{API}/admin/transport/{tid}", headers=admin_headers, json={"is_active": False}).status_code == 200  # noqa: E501
     assert client.get(f"{API}/transport").json()["total"] == 1  # hidden from the public list
     assert client.get(f"{API}/admin/transport", headers=admin_headers, params={"active": "false"}).json()["total"] == 1
     assert client.get(f"{API}/admin/transport/{tid}", headers=admin_headers).status_code == 200
@@ -51,9 +51,9 @@ def test_offer_crud_and_validation(client, admin_headers):
         {**base, "package_id": 5},
     ):
         assert client.post(f"{API}/admin/offers", headers=admin_headers, json=bad).status_code == 422
-    assert client.patch(f"{API}/admin/offers/{oid}", headers=admin_headers, json={"applies_to": "all"}).status_code == 422
-    assert client.patch(f"{API}/admin/offers/{oid}", headers=admin_headers, json={"equipment_id": 12345}).status_code == 422
-    assert client.patch(f"{API}/admin/offers/{oid}", headers=admin_headers, json={"is_active": False}).status_code == 200
+    assert client.patch(f"{API}/admin/offers/{oid}", headers=admin_headers, json={"applies_to": "all"}).status_code == 422  # noqa: E501
+    assert client.patch(f"{API}/admin/offers/{oid}", headers=admin_headers, json={"equipment_id": 12345}).status_code == 422  # noqa: E501
+    assert client.patch(f"{API}/admin/offers/{oid}", headers=admin_headers, json={"is_active": False}).status_code == 200  # noqa: E501
     assert client.get(f"{API}/offers").json()["total"] == 0  # switched off
     assert client.get(f"{API}/admin/offers", headers=admin_headers, params={"active": "false"}).json()["total"] == 1
     assert client.get(f"{API}/admin/offers/{oid}", headers=admin_headers).json()["title"] == "Weekend deal"
@@ -63,7 +63,7 @@ def test_offer_crud_and_validation(client, admin_headers):
 
 def test_package_admin_rules(client, admin_headers):
     castle = make_equipment(client, admin_headers, "Castle", units=3)
-    body = {"name": "Mini", "age_category": "kids", "price": 5000, "items": [{"equipment_id": castle["id"], "quantity": 1}]}
+    body = {"name": "Mini", "age_category": "kids", "price": 5000, "items": [{"equipment_id": castle["id"], "quantity": 1}]}  # noqa: E501
     pkg = client.post(f"{API}/admin/packages", headers=admin_headers, json=body).json()
     assert client.get(f"{API}/packages/{pkg['id']}").status_code == 200
     assert client.get(f"{API}/packages", params={"age_category": "adults"}).json()["total"] == 0
@@ -96,7 +96,7 @@ def test_equipment_with_history_cannot_be_deleted(client, admin_headers):
     assert client.delete(f"{API}/admin/equipment/{spare['id']}", headers=admin_headers).status_code == 204
     assert client.get(f"{API}/admin/equipment/{spare['id']}", headers=admin_headers).status_code == 404
     assert (
-        client.get(f"{API}/equipment/{eq['id']}/availability", params={"start": "2030-02-01", "end": "2030-01-01"}).status_code
+        client.get(f"{API}/equipment/{eq['id']}/availability", params={"start": "2030-02-01", "end": "2030-01-01"}).status_code  # noqa: E501
         == 422
     )
 
@@ -105,7 +105,7 @@ def test_public_settings_expose_only_safe_keys(client, admin_headers):
     client.patch(
         f"{API}/admin/settings",
         headers=admin_headers,
-        json={"whatsapp_number": "+254 700 111 222", "owner_notification_email": "secret@owner.com", "hold_minutes": "90"},
+        json={"whatsapp_number": "+254 700 111 222", "owner_notification_email": "secret@owner.com", "hold_minutes": "90"},  # noqa: E501
     )
     public = client.get(f"{API}/settings").json()
     assert (
@@ -120,11 +120,11 @@ def test_public_settings_expose_only_safe_keys(client, admin_headers):
 def test_cloudinary_upload_signature(client, admin_headers, monkeypatch):
     r = client.post(f"{API}/admin/uploads/sign", headers=admin_headers)
     assert r.status_code == 503 and r.json()["code"] == "uploads_disabled"
-    for k, v in {"cloudinary_cloud_name": "demo", "cloudinary_api_key": "key1", "cloudinary_api_secret": "s3cret"}.items():
+    for k, v in {"cloudinary_cloud_name": "demo", "cloudinary_api_key": "key1", "cloudinary_api_secret": "s3cret"}.items():  # noqa: E501
         monkeypatch.setattr(settings, k, v)
     sig = client.post(f"{API}/admin/uploads/sign", headers=admin_headers).json()
     expected = hashlib.sha1(f"folder=partyplay&timestamp={sig['timestamp']}s3cret".encode()).hexdigest()  # noqa: S324
-    assert sig["signature"] == expected and "s3cret" not in json.dumps(sig) and sig["upload_url"].endswith("/demo/image/upload")
+    assert sig["signature"] == expected and "s3cret" not in json.dumps(sig) and sig["upload_url"].endswith("/demo/image/upload")  # noqa: E501
 
 
 def test_emails_go_through_smtp_and_never_break_a_booking(client, admin_headers, monkeypatch):
@@ -150,17 +150,17 @@ def test_emails_go_through_smtp_and_never_break_a_booking(client, admin_headers,
             sent.append(("msg", msg["To"], msg["Subject"]))  # noqa: E704
 
     monkeypatch.setattr("app.services.notifications.smtplib.SMTP", FakeSMTP)
-    for k, v in {"smtp_host": "smtp.test", "smtp_user": "u", "smtp_password": "p", "owner_email": "owner@partyplay.test"}.items():
+    for k, v in {"smtp_host": "smtp.test", "smtp_user": "u", "smtp_password": "p", "owner_email": "owner@partyplay.test"}.items():  # noqa: E501
         monkeypatch.setattr(settings, k, v)
     eq = make_equipment(client, admin_headers)
     ref = book(client, eq["id"], 1).json()["reference"]
     msgs = [m for m in sent if m[0] == "msg"]
     assert {m[1] for m in msgs} == {"owner@partyplay.test", "jane@example.com"} and any(ref in m[2] for m in msgs)
     sent.clear()
-    client.post(f"{API}/admin/bookings/{booking_id(client, admin_headers, ref)}/approve", headers=admin_headers, json={})
+    client.post(f"{API}/admin/bookings/{booking_id(client, admin_headers, ref)}/approve", headers=admin_headers, json={})  # noqa: E501
     assert any("confirmed" in m[2] for m in sent if m[0] == "msg")
-    monkeypatch.setattr("app.services.notifications.smtplib.SMTP", lambda *a, **k: (_ for _ in ()).throw(OSError("smtp down")))
-    assert book(client, eq["id"], 1, phone="0700000002").status_code == 201  # a broken mail server never blocks a booking
+    monkeypatch.setattr("app.services.notifications.smtplib.SMTP", lambda *a, **k: (_ for _ in ()).throw(OSError("smtp down")))  # noqa: E501
+    assert book(client, eq["id"], 1, phone="0700000002").status_code == 201  # a broken mail server never blocks a booking  # noqa: E501
     notifications.send_email(None, "x", "y")  # no address: silently skipped
 
 

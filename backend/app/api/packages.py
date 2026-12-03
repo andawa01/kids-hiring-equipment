@@ -98,7 +98,10 @@ def create(data: PackageCreate, response: Response, admin: AdminDep, db: DbDep):
     pkg.items = _build_items(db, data.items)
     db.add(pkg)
     db.flush()
-    audit.add(db, admin, "create", "package", pkg.id, after={**audit.snap(pkg), "items": [i.model_dump() for i in data.items]})
+    audit.add(
+        db, admin, "create", "package", pkg.id,
+        after={**audit.snap(pkg), "items": [i.model_dump() for i in data.items]}
+    )
     db.commit()
     created(response, f"/admin/packages/{pkg.id}")
     return pkg
@@ -130,7 +133,8 @@ def update(package_id: int, data: PackageUpdate, admin: AdminDep, db: DbDep):
         "package",
         pkg.id,
         before=before,
-        after={**audit.snap(pkg), "items": [{"equipment_id": i.equipment_id, "quantity": i.quantity} for i in pkg.items]},
+        after={**audit.snap(pkg), "items": [{"equipment_id": i.equipment_id, "quantity": i.quantity} for i in pkg.items]
+        },
     )
     db.commit()
     return pkg

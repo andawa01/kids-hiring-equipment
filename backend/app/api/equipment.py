@@ -17,7 +17,9 @@ from app.services import audit
 from app.services.availability import calendar_for_equipment, lock_inventory, peak_held
 
 router = APIRouter(prefix="/equipment", tags=["equipment"])
-admin_router = APIRouter(prefix="/admin/equipment", tags=["admin: equipment"], dependencies=[Depends(get_current_admin)])
+admin_router = APIRouter(
+    prefix="/admin/equipment", tags=["admin: equipment"], dependencies=[Depends(get_current_admin)]
+)
 
 SORTS = {
     "name": (Equipment.name.asc(),),
@@ -127,7 +129,8 @@ def create(data: EquipmentCreate, response: Response, admin: AdminDep, db: DbDep
 
 @admin_router.put("/{equipment_id}", response_model=EquipmentOut, include_in_schema=False)
 @admin_router.patch(
-    "/{equipment_id}", response_model=EquipmentOut, summary="Change details, price, photos or stock (send only what changes)"
+    "/{equipment_id}", response_model=EquipmentOut,
+    summary="Change details, price, photos or stock (send only what changes)"
 )
 def update(equipment_id: int, data: EquipmentUpdate, admin: AdminDep, db: DbDep):
     eq = db.get(Equipment, equipment_id)
@@ -151,7 +154,11 @@ def update(equipment_id: int, data: EquipmentUpdate, admin: AdminDep, db: DbDep)
         setattr(eq, key, value)
     if units is not None:
         eq.inventory.total_units = units
-    audit.add(db, admin, "update", "equipment", eq.id, before=before, after={**audit.snap(eq), "total_units": eq.total_units})
+    audit.add(
+        db, admin, "update", "equipment", eq.id,
+        before=before,
+        after={**audit.snap(eq), "total_units": eq.total_units}
+    )
     db.commit()
     return eq
 
@@ -165,7 +172,10 @@ def delete(equipment_id: int, admin: AdminDep, db: DbDep):
         db.execute(select(BookingItem.id).where(BookingItem.equipment_id == equipment_id).limit(1)).first()
         or db.execute(select(PackageItem.id).where(PackageItem.equipment_id == equipment_id).limit(1)).first()
     ):
-        raise Conflict("This item is part of past bookings or packages. Switch it to inactive instead of deleting it.", "in_use")
+        raise Conflict(
+            "This item is part of past bookings or packages. Switch it to inactive instead of deleting it.",
+            "in_use"
+        )
     audit.add(db, admin, "delete", "equipment", eq.id, before=audit.snap(eq))
     db.delete(eq)
     db.commit()

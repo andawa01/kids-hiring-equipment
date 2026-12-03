@@ -53,4 +53,6 @@ def run_daily_jobs(db: Session) -> dict:
     problems = find_overbookings(db)
     if problems:
         log.error("INTEGRITY: overbooked equipment found: %s", problems)
-    return {"anonymised_customers": bookings.anonymise_old_customers(db), "overbookings": len(problems), **purge_expired(db)}
+    result = {"anonymised_customers": bookings.anonymise_old_customers(db), "overbookings": len(problems)}
+    result.update(purge_expired(db))
+    return result

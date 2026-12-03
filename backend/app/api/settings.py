@@ -32,7 +32,10 @@ def closed_dates(db: DbDep):
     return (
         db.execute(
             select(BlackoutDate)
-            .where(BlackoutDate.end_date >= today_local(), BlackoutDate.start_date <= today_local() + timedelta(days=730))
+            .where(
+            BlackoutDate.end_date >= today_local(),
+            BlackoutDate.start_date <= today_local() + timedelta(days=730)
+        )
             .order_by(BlackoutDate.start_date)
         )
         .scalars()

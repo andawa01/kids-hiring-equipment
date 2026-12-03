@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base, enum_check, enum_col
 
 
-class AdminRole(str, enum.Enum):
+class AdminRole(enum.StrEnum):
     OWNER = "owner"  # everything, including managing other admins
     STAFF = "staff"  # day-to-day work (bookings, catalogue) but cannot manage admins
 

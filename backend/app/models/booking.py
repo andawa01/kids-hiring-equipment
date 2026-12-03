@@ -2,13 +2,25 @@ import enum
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, enum_check, enum_col
 
 
-class BookingStatus(str, enum.Enum):
+class BookingStatus(enum.StrEnum):
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -17,24 +29,24 @@ class BookingStatus(str, enum.Enum):
     COMPLETED = "completed"
 
 
-class Fulfilment(str, enum.Enum):
+class Fulfilment(enum.StrEnum):
     PICKUP = "pickup"
     DELIVERY = "delivery"
 
 
-class ItemType(str, enum.Enum):
+class ItemType(enum.StrEnum):
     EQUIPMENT = "equipment"
     PACKAGE = "package"
 
 
-class PaymentMethod(str, enum.Enum):
+class PaymentMethod(enum.StrEnum):
     MPESA = "mpesa"
     CASH = "cash"
     BANK = "bank"
     OTHER = "other"
 
 
-class PaymentStatus(str, enum.Enum):
+class PaymentStatus(enum.StrEnum):
     PENDING = "pending"  # waiting for the customer to approve an M-Pesa prompt
     CONFIRMED = "confirmed"  # money received
     FAILED = "failed"  # customer cancelled / timed out / wrong PIN
@@ -50,7 +62,7 @@ class Customer(Base):
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     anonymised_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())  # fmt: off  # fmt: off  # fmt: off  # noqa: E501
 
 
 class Booking(Base):
@@ -80,7 +92,7 @@ class Booking(Base):
     total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     reschedule_count: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())  # fmt: off  # fmt: off  # fmt: off  # noqa: E501
 
     customer: Mapped[Customer] = relationship(lazy="joined")
     items: Mapped[list["BookingItem"]] = relationship(
@@ -92,7 +104,11 @@ class Booking(Base):
     payments: Mapped[list["Payment"]] = relationship(
         back_populates="booking", cascade="all, delete-orphan", lazy="selectin", order_by="Payment.id"
     )
-    demand: Mapped[list["BookingDemand"]] = relationship(back_populates="booking", cascade="all, delete-orphan", lazy="select")
+    demand: Mapped[list["BookingDemand"]] = relationship(
+        back_populates="booking",
+        cascade="all, delete-orphan",
+        lazy="select"
+    )
 
     __table_args__ = (
         CheckConstraint("end_date >= start_date", name="ck_booking_dates"),
@@ -129,8 +145,16 @@ class BookingItem(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     booking_id: Mapped[int] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), index=True)
     item_type: Mapped[ItemType] = mapped_column(enum_col(ItemType))
-    equipment_id: Mapped[int | None] = mapped_column(ForeignKey("equipment.id", ondelete="SET NULL"), nullable=True, index=True)
-    package_id: Mapped[int | None] = mapped_column(ForeignKey("packages.id", ondelete="SET NULL"), nullable=True, index=True)
+    equipment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("equipment.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+    package_id: Mapped[int | None] = mapped_column(
+        ForeignKey("packages.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
     name: Mapped[str] = mapped_column(String(160))
     quantity: Mapped[int] = mapped_column(default=1)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
@@ -206,7 +230,7 @@ class Payment(Base):
     recorded_by: Mapped[str] = mapped_column(String(120), default="")
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())  # fmt: off  # fmt: off  # fmt: off  # noqa: E501
 
     booking: Mapped[Booking] = relationship(back_populates="payments")
 

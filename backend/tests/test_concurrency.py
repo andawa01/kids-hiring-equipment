@@ -36,7 +36,7 @@ def race(n, fn):
 
 def new_booking(eq, i=0, qty=1, phone=None, start=10, end=12, key=None):
     data = BookingCreate(
-        **booking_payload([{"equipment_id": eq["id"], "quantity": qty}], start=start, end=end, phone=phone or f"07000000{i:02d}")
+        **booking_payload([{"equipment_id": eq["id"], "quantity": qty}], start=start, end=end, phone=phone or f"07000000{i:02d}")  # noqa: E501
     )
     with SessionLocal() as db:
         return svc.create_booking(db, data, key)
@@ -103,10 +103,10 @@ def test_two_customers_rescheduling_into_the_same_slot_only_one_wins(client, adm
 
             from tests.conftest import future
 
-            return svc.customer_reschedule(db, ref, phone, date.fromisoformat(future(30)), date.fromisoformat(future(31)))
+            return svc.customer_reschedule(db, ref, phone, date.fromisoformat(future(30)), date.fromisoformat(future(31)))  # noqa: E501
 
     results = race(2, move)
-    assert sum(isinstance(r, Booking) for r in results) == 1 and sum(isinstance(r, AvailabilityError) for r in results) == 1, (
+    assert sum(isinstance(r, Booking) for r in results) == 1 and sum(isinstance(r, AvailabilityError) for r in results) == 1, (  # noqa: E501
         results
     )
     with SessionLocal() as db:

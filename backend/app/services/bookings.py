@@ -68,13 +68,14 @@ def validate_dates(db: Session, start: date, end: date) -> None:
     if end > today + timedelta(days=horizon):
         raise DomainError(f"Bookings can only be made up to {horizon} days ahead.", 422, "too_far_ahead")
     for day in {start, end}:
-        closed = (
-            db.execute(select(BlackoutDate).where(BlackoutDate.start_date <= day, BlackoutDate.end_date >= day)).scalars().first()
+        stmt = select(BlackoutDate).where(
+            BlackoutDate.start_date <= day, BlackoutDate.end_date >= day
         )
+        closed = db.execute(stmt).scalars().first()
         if closed:
             why = f" ({closed.reason})" if closed.reason else ""
             raise DomainError(
-                f"We are closed on {day.isoformat()}{why}. Please choose a different pick-up/return date.", 422, "closed_date"
+                f"We are closed on {day.isoformat()}{why}. Please choose a different pick-up/return date.", 422, "closed_date"  # noqa: E501
             )
 
 
@@ -97,10 +98,10 @@ def _claim_key(db: Session, key: str, h: str) -> Booking | None:
     if row is None:
         return None
     if row.request_hash != h:
-        raise DomainError("This Idempotency-Key was already used with a different request.", 422, "idempotency_mismatch")
+        raise DomainError("This Idempotency-Key was already used with a different request.", 422, "idempotency_mismatch")  # noqa: E501
     if row.booking_id is None:
         raise Conflict(
-            "A request with this Idempotency-Key is still being processed. Retry in a moment.", "idempotency_in_progress"
+            "A request with this Idempotency-Key is still being processed. Retry in a moment.", "idempotency_in_progress"  # noqa: E501
         )
     return db.get(Booking, row.booking_id)
 
@@ -256,16 +257,16 @@ def bookings_query(status=None, start=None, end=None, q: str | None = None, sort
 
 # ---------------------------------------------------------------- status changes
 def _lock_booking(db: Session, booking_id: int) -> Booking:
-    booking = db.execute(select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking)).scalars().unique().first()
+    booking = db.execute(select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking)).scalars().unique().first()  # noqa: E501
     if booking is None:
         raise NotFound("Booking not found.")
     return booking
 
 
-def approve_booking(db: Session, booking_id: int, admin: Admin, note: str | None = None, override: bool = False) -> Booking:
+def approve_booking(db: Session, booking_id: int, admin: Admin, note: str | None = None, override: bool = False) -> Booking:  # noqa: E501
     booking = _lock_booking(db, booking_id)
     if booking.status != BookingStatus.PENDING:
-        raise DomainError(f"Only pending requests can be approved (this one is {booking.status.value}).", 409, "bad_status")
+        raise DomainError(f"Only pending requests can be approved (this one is {booking.status.value}).", 409, "bad_status")  # noqa: E501
     # BOOK-7: a request whose hold ran out no longer reserves anything. The owner must confirm on purpose.
     hold_until = as_utc(booking.hold_expires_at)
     if hold_until is not None and hold_until <= utcnow() and not override:
@@ -306,7 +307,7 @@ def reject_booking(db, booking_id, admin, note=None):
 
 
 def cancel_booking(db, booking_id, admin, note=None):
-    return _close(db, booking_id, BookingStatus.CANCELLED, {BookingStatus.PENDING, BookingStatus.APPROVED}, admin.email, note)
+    return _close(db, booking_id, BookingStatus.CANCELLED, {BookingStatus.PENDING, BookingStatus.APPROVED}, admin.email, note)  # noqa: E501
 
 
 def complete_booking(db, booking_id, admin, note=None):
@@ -325,7 +326,7 @@ def customer_cancel(db: Session, reference: str, phone: str, reason: str | None 
     booking = lookup_public(db, reference, phone)
     if booking.status == BookingStatus.APPROVED and _cutoff_passed(db, booking):
         raise DomainError("This booking starts too soon to cancel online. Please call us.", 409, "cancellation_closed")
-    return _close(db, booking.id, BookingStatus.CANCELLED, {BookingStatus.PENDING, BookingStatus.APPROVED}, "customer", reason)
+    return _close(db, booking.id, BookingStatus.CANCELLED, {BookingStatus.PENDING, BookingStatus.APPROVED}, "customer", reason)  # noqa: E501
 
 
 def customer_reschedule(db: Session, reference: str, phone: str, new_start: date, new_end: date) -> Booking:

@@ -26,7 +26,10 @@ def _check_targets(db, equipment_id, package_id):
 @router.get("", response_model=Page[OfferOut], summary="Offers that are running today")
 def current_offers(db: DbDep, page: PageParams = PageDep):
     rows = sorted(active_offers(db), key=lambda o: (o.ends_on is None, o.ends_on, o.id))
-    return {"items": rows[page.offset : page.offset + page.limit], "total": len(rows), "limit": page.limit, "offset": page.offset}
+    result = {"items": rows[page.offset : page.offset + page.limit], "total": len(rows)}
+    result["limit"] = page.limit
+    result["offset"] = page.offset
+    return result
 
 
 @admin_router.get("", response_model=Page[OfferOut])
@@ -70,7 +73,8 @@ def update(offer_id: int, data: OfferUpdate, admin: AdminDep, db: DbDep):
         OfferCreate.model_validate({c: getattr(offer, c) for c in OfferCreate.model_fields})
     except ValidationError as exc:
         db.rollback()
-        raise DomainError("; ".join(e["msg"].replace("Value error, ", "") for e in exc.errors()), 422, "invalid_offer") from None
+        msg_parts = [e["msg"].replace("Value error, ", "") for e in exc.errors()]
+        raise DomainError("; ".join(msg_parts), 422, "invalid_offer") from None
     _check_targets(db, offer.equipment_id, offer.package_id)
     audit.add(db, admin, "update", "offer", offer.id, before=before, after=audit.snap(offer))
     db.commit()

@@ -35,15 +35,19 @@ def test_production_refuses_default_secret_and_unsafe_settings(monkeypatch):
 
 def test_production_defaults_are_safe_by_default():
     prod = Settings(
+        _env_file=None,
         environment="prod",
         secret_key="x" * 40,
         first_admin_password="A-Real-Pass-123",
         cors_origins="https://partyplay.co.ke",
         database_url="postgresql+psycopg://u:p@db/x",
+        cookie_secure=None,
+        enforce_https=None,
     )
     assert prod.production_problems() == []
     assert prod.secure_cookies and prod.https_required and not prod.show_docs  # docs off, HTTPS + secure cookies on
-    assert Settings(environment="dev").show_docs and not Settings(environment="dev").secure_cookies
+    dev = Settings(_env_file=None, environment="dev", cookie_secure=None)
+    assert dev.show_docs and not dev.secure_cookies
 
 
 # ---------------------------------------------------------------- SEC-3 + SEC-8: throttling and uniform answers
@@ -85,7 +89,7 @@ def test_logout_revokes_the_token(client):
 def test_changing_password_signs_out_other_sessions(client):
     old = {"Authorization": f"Bearer {login(client).json()['access_token']}"}
     r = client.post(
-        f"{API}/auth/change-password", headers=old, json={"current_password": OWNER_PASSWORD, "new_password": "Brand-New-Pass-77"}
+        f"{API}/auth/change-password", headers=old, json={"current_password": OWNER_PASSWORD, "new_password": "Brand-New-Pass-77"}  # noqa: E501
     )
     assert r.status_code == 200
     client.cookies.clear()
@@ -158,11 +162,11 @@ def test_logout_clears_the_cookie_session():
 def test_weak_passwords_are_rejected(client, admin_headers):
     for weak in ("abcdefgh12", "passwordpassword", "ChangeMe123!", "aaaaaaaaaaaaaaaa", "owner@test.com1"):
         r = client.post(
-            f"{API}/auth/change-password", headers=admin_headers, json={"current_password": OWNER_PASSWORD, "new_password": weak}
+            f"{API}/auth/change-password", headers=admin_headers, json={"current_password": OWNER_PASSWORD, "new_password": weak}  # noqa: E501
         )
         assert r.status_code == 422 and r.json()["code"] == "weak_password", weak
     r = client.post(
-        f"{API}/admin/admins", headers=admin_headers, json={"email": "new@x.com", "password": "password123456", "role": "staff"}
+        f"{API}/admin/admins", headers=admin_headers, json={"email": "new@x.com", "password": "password123456", "role": "staff"}  # noqa: E501
     )
     assert r.status_code == 422 and r.json()["code"] == "weak_password"
 
@@ -177,12 +181,12 @@ def test_forgot_and_reset_password_flow(client, monkeypatch):
     token = re.search(r"token=([\w\-\.]+)", sent[0][1]).group(1)
     weak = client.post(f"{API}/auth/reset-password", json={"token": token, "new_password": "password123456"})
     assert weak.status_code == 422
-    assert client.post(f"{API}/auth/reset-password", json={"token": token, "new_password": "Fresh-Pass-4567"}).status_code == 204
+    assert client.post(f"{API}/auth/reset-password", json={"token": token, "new_password": "Fresh-Pass-4567"}).status_code == 204  # noqa: E501
     assert login(client, password="Fresh-Pass-4567").status_code == 200
     again = client.post(f"{API}/auth/reset-password", json={"token": token, "new_password": "Another-Pass-9999"})
     assert again.status_code == 400 and again.json()["code"] == "invalid_reset_token"  # link works only once
     assert (
-        client.post(f"{API}/auth/reset-password", json={"token": "x" * 40, "new_password": "Another-Pass-9999"}).status_code
+        client.post(f"{API}/auth/reset-password", json={"token": "x" * 40, "new_password": "Another-Pass-9999"}).status_code  # noqa: E501
         == 400
     )
 
@@ -232,7 +236,7 @@ def test_owner_manages_team_and_staff_cannot(client, admin_headers):
     staff_id = r.json()["id"]
     assert (
         client.post(
-            f"{API}/admin/admins", headers=admin_headers, json={"email": "staff@test.com", "password": "Crew-Secret-12345"}
+            f"{API}/admin/admins", headers=admin_headers, json={"email": "staff@test.com", "password": "Crew-Secret-12345"}  # noqa: E501
         ).status_code
         == 409
     )
@@ -243,7 +247,7 @@ def test_owner_manages_team_and_staff_cannot(client, admin_headers):
     assert client.get(f"{API}/admin/dashboard", headers=staff).status_code == 200  # but can run the business
     assert client.get(f"{API}/admin/admins", headers=admin_headers).json()["total"] == 2
     # deactivating signs the person out at once
-    assert client.patch(f"{API}/admin/admins/{staff_id}", headers=admin_headers, json={"is_active": False}).status_code == 200
+    assert client.patch(f"{API}/admin/admins/{staff_id}", headers=admin_headers, json={"is_active": False}).status_code == 200  # noqa: E501
     assert client.get(f"{API}/admin/dashboard", headers=staff).status_code == 401
     assert login(client, "staff@test.com", "Crew-Secret-12345").status_code == 401
 
@@ -265,14 +269,14 @@ def test_cannot_remove_the_last_owner_or_deactivate_yourself(client, admin_heade
 def test_phone_numbers_never_travel_in_the_url(client, admin_headers):
     eq = make_equipment(client, admin_headers)
     ref = book(client, eq["id"], 1).json()["reference"]
-    assert client.get(f"{API}/bookings/lookup", params={"reference": ref, "phone": "0712345678"}).status_code in (404, 405, 422)
+    assert client.get(f"{API}/bookings/lookup", params={"reference": ref, "phone": "0712345678"}).status_code in (404, 405, 422)  # noqa: E501
     assert client.post(f"{API}/bookings/lookup", json={"reference": ref, "phone": "0712345678"}).status_code == 200
 
 
 def test_guessing_booking_references_is_throttled(client, monkeypatch):
     monkeypatch.setattr(settings, "rate_limit_lookup_failures", 3)
     for _ in range(3):
-        assert client.post(f"{API}/bookings/lookup", json={"reference": "PP-NOPE1234", "phone": "0711111111"}).status_code == 404
+        assert client.post(f"{API}/bookings/lookup", json={"reference": "PP-NOPE1234", "phone": "0711111111"}).status_code == 404  # noqa: E501
     r = client.post(f"{API}/bookings/lookup", json={"reference": "PP-NOPE1234", "phone": "0711111111"})
     assert r.status_code == 429 and r.json()["code"] == "rate_limited"
 
@@ -291,7 +295,7 @@ def test_references_are_long_enough_to_be_unguessable(client, admin_headers):
     assert re.fullmatch(r"PP-[A-HJKMNP-Z2-9]{8}", ref)
 
 
-# ---------------------------------------------------------------- SEC-6 / SEC-9 / SEC-10 / API-12: headers, CORS, limits
+# ---------------------------------------------------------------- SEC-6 / SEC-9 / SEC-10 / API-12: headers, CORS, limits  # noqa: E501
 def test_security_headers_and_request_id(client):
     r = client.get("/health")
     h = r.headers
@@ -300,16 +304,16 @@ def test_security_headers_and_request_id(client):
     assert re.fullmatch(r"[0-9a-f]{32}", h["x-request-id"])
     mine = client.get("/health", headers={"X-Request-ID": "my-trace-id-12345"})
     assert mine.headers["x-request-id"] == "my-trace-id-12345"
-    assert client.get("/health", headers={"X-Request-ID": "bad id with spaces!"}).headers["x-request-id"] != "bad id with spaces!"
+    assert client.get("/health", headers={"X-Request-ID": "bad id with spaces!"}).headers["x-request-id"] != "bad id with spaces!"  # noqa: E501
     assert client.get(f"{API}/admin/bookings").headers["cache-control"] == "no-store"  # private data is never cached
 
 
 def test_cors_allows_only_listed_origins_and_methods(client):
     ok = client.options(f"{API}/bookings", headers={"Origin": ORIGIN, "Access-Control-Request-Method": "POST"})
     assert (
-        ok.headers.get("access-control-allow-origin") == ORIGIN and ok.headers.get("access-control-allow-credentials") == "true"
+        ok.headers.get("access-control-allow-origin") == ORIGIN and ok.headers.get("access-control-allow-credentials") == "true"  # noqa: E501
     )
-    evil = client.options(f"{API}/bookings", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
+    evil = client.options(f"{API}/bookings", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})  # noqa: E501
     assert "access-control-allow-origin" not in evil.headers
     bad = client.options(f"{API}/bookings", headers={"Origin": ORIGIN, "Access-Control-Request-Method": "TRACE"})
     assert bad.status_code == 400
@@ -331,7 +335,7 @@ def test_oversized_bodies_are_rejected(client, monkeypatch):
 
 def test_list_sizes_are_capped(client, admin_headers):
     too_many = [{"equipment_id": 1, "quantity": 1}] * 31
-    r = client.post(f"{API}/bookings/quote", json={"items": too_many, "start_date": "2030-01-01", "end_date": "2030-01-02"})
+    r = client.post(f"{API}/bookings/quote", json={"items": too_many, "start_date": "2030-01-01", "end_date": "2030-01-02"})  # noqa: E501
     assert r.status_code == 422 and r.json()["code"] == "validation_error"
     r = client.post(
         f"{API}/admin/equipment", headers=admin_headers, json={"name": "x", "price_per_day": 1, "gallery": ["u"] * 13}

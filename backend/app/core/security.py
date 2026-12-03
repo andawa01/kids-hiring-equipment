@@ -62,7 +62,7 @@ _COMMON = {
 }
 
 
-_BANNED_WORDS = ("password", "passw0rd", "qwerty", "letmein", "partyplay", "changeme", "admin123", "123456789", "iloveyou")
+_BANNED_WORDS = ("password", "passw0rd", "qwerty", "letmein", "partyplay", "changeme", "admin123", "123456789", "iloveyou")  # noqa: E501
 
 
 def validate_password(password: str, email: str | None = None) -> None:

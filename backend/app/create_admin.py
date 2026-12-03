@@ -1,4 +1,6 @@
-"""Create (or reset) an admin from the command line:  python -m app.create_admin you@example.com --name "Jane" [--role owner|staff]
+"""Create (or reset) an admin from the command line.
+
+Usage: python -m app.create_admin you@example.com --name "Jane" [--role owner|staff]
 The password is asked for interactively and checked against the password policy."""
 
 import argparse
@@ -32,7 +34,7 @@ def main() -> int:
     with SessionLocal() as db:
         admin = db.execute(select(Admin).where(Admin.email == email)).scalars().first()
         if admin is None:
-            db.add(Admin(email=email, full_name=args.name, role=AdminRole(args.role), password_hash=hash_password(password)))
+            db.add(Admin(email=email, full_name=args.name, role=AdminRole(args.role), password_hash=hash_password(password)))  # noqa: E501
             print(f"Created {args.role} {email}")
         else:
             admin.password_hash, admin.token_version = hash_password(password), admin.token_version + 1

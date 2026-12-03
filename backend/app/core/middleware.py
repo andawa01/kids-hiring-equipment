@@ -26,7 +26,7 @@ _DOCS = ("/docs", "/redoc", "/openapi.json")
 
 
 def json_error(status: int, code: str, detail: str, request_id: str, headers: dict | None = None) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"detail": detail, "code": code, "request_id": request_id}, headers=headers)
+    return JSONResponse(status_code=status, content={"detail": detail, "code": code, "request_id": request_id}, headers=headers)  # noqa: E501
 
 
 class AppMiddleware(BaseHTTPMiddleware):

@@ -28,7 +28,7 @@ def test_search_filter_and_sort(client, admin_headers):
     make_equipment(client, admin_headers, "Cheap Pit", 500, category="Soft Play")
     names = lambda **p: [e["name"] for e in client.get(f"{API}/equipment", params=p).json()["items"]]  # noqa: E731
     assert names(q="bouncer") == ["Red Castle"] and names(category="Slides") == ["Blue Slide"]
-    assert names(sort="price_desc") == ["Blue Slide", "Red Castle", "Cheap Pit"] and names(sort="price_asc")[0] == "Cheap Pit"
+    assert names(sort="price_desc") == ["Blue Slide", "Red Castle", "Cheap Pit"] and names(sort="price_asc")[0] == "Cheap Pit"  # noqa: E501
     assert names(min_price=1000, max_price=4000) == ["Red Castle"]
     assert client.get(f"{API}/equipment", params={"sort": "nonsense"}).status_code == 422
     client.patch(f"{API}/admin/equipment/1", headers=admin_headers, json={"is_active": False})
@@ -111,7 +111,7 @@ def test_old_api_prefix_still_works_but_is_marked_deprecated(client):
         and f"{API}/equipment" in old.headers["link"]
     )
     assert "deprecation" not in new.headers
-    assert not [p for p in client.get("/openapi.json").json()["paths"] if p.startswith("/api/") and not p.startswith(API)]
+    assert not [p for p in client.get("/openapi.json").json()["paths"] if p.startswith("/api/") and not p.startswith(API)]  # noqa: E501
 
 
 def test_health_and_readiness(client, monkeypatch):

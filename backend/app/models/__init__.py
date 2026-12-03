@@ -12,6 +12,15 @@ from app.models.booking import (  # noqa: F401
     PaymentMethod,
     PaymentStatus,
 )
-from app.models.catalog import AgeCategory, DiscountType, Equipment, EquipmentInventory, Offer, OfferScope, Package, PackageItem  # noqa: F401
+from app.models.catalog import (  # noqa: F401
+    AgeCategory,
+    DiscountType,
+    Equipment,
+    EquipmentInventory,
+    Offer,
+    OfferScope,
+    Package,
+    PackageItem,
+)
 from app.models.misc import BlackoutDate, SiteSetting, TransportKind, TransportProvider  # noqa: F401
 from app.models.system import AuditLog, IdempotencyKey, RateEvent, RevokedToken  # noqa: F401

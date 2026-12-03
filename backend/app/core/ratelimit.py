@@ -16,7 +16,7 @@ def _recent(bucket: str, window: int):
     since = utcnow() - timedelta(seconds=window)
     with SessionLocal() as s:
         count, oldest = s.execute(
-            select(func.count(), func.min(RateEvent.created_at)).where(RateEvent.bucket == bucket, RateEvent.created_at >= since)
+            select(func.count(), func.min(RateEvent.created_at)).where(RateEvent.bucket == bucket, RateEvent.created_at >= since)  # noqa: E501
         ).one()
     return count, as_utc(oldest)
 

@@ -35,10 +35,12 @@ def record_manual_payment(
         earlier = db.execute(select(Payment).where(Payment.idempotency_key == idempotency_key)).scalars().first()
         if earlier is not None:
             if earlier.booking_id != booking.id or earlier.amount != data.amount:
-                raise DomainError("This Idempotency-Key was already used for a different payment.", 422, "idempotency_mismatch")
+                key_msg = "This Idempotency-Key was already used for a different payment."
+                raise DomainError(key_msg, 422, "idempotency_mismatch")
             return booking  # safe retry: nothing is recorded twice
     if data.amount > booking.balance:
-        raise DomainError(f"That is more than the balance due ({booking.currency} {booking.balance:,.2f}).", 422, "overpayment")
+        overpay_msg = f"That is more than the balance due ({booking.currency} {booking.balance:,.2f})."
+        raise DomainError(overpay_msg, 422, "overpayment")
     ref = (data.reference or "").strip().upper() or None
     if ref and db.execute(select(Payment.id).where(Payment.method == data.method, Payment.reference == ref)).first():
         raise Conflict("This payment reference has already been recorded.", "duplicate_payment")
@@ -73,7 +75,8 @@ def void_payment(db: Session, booking_id: int, payment_id: int, admin: Admin, re
     if payment.status != PaymentStatus.CONFIRMED:
         raise DomainError(f"A {payment.status.value} payment cannot be voided.", 409, "bad_status")
     payment.status = PaymentStatus.VOIDED
-    payment.note = ((payment.note + " | ") if payment.note else "") + f"Voided by {admin.email}: {reason or 'no reason given'}"
+    note_suffix = f"Voided by {admin.email}: {reason or 'no reason given'}"
+    payment.note = (payment.note + " | ") if payment.note else "" + note_suffix
     db.commit()
     return booking
 
@@ -113,7 +116,7 @@ def initiate_mpesa(db: Session, booking: Booking, amount: Decimal | None, phone:
     db.add(payment)
     db.commit()
     try:
-        resp = mpesa.get_client().stk_push(amount=mpesa.whole_shillings(amount), msisdn=msisdn, reference=booking.reference)
+        resp = mpesa.get_client().stk_push(amount=mpesa.whole_shillings(amount), msisdn=msisdn, reference=booking.reference)  # noqa: E501
     except DomainError as exc:
         payment.status, payment.failure_reason = PaymentStatus.FAILED, exc.message[:250]
         db.commit()
@@ -130,7 +133,7 @@ def handle_mpesa_callback(db: Session, payload: dict) -> str:
     checkout, code = cb.get("CheckoutRequestID"), cb.get("ResultCode")
     if not checkout or code is None:
         return "ignored_malformed"
-    payment = db.execute(select(Payment).where(Payment.checkout_request_id == checkout).with_for_update()).scalars().first()
+    payment = db.execute(select(Payment).where(Payment.checkout_request_id == checkout).with_for_update()).scalars().first()  # noqa: E501
     if payment is None:
         log.warning("M-Pesa callback for unknown CheckoutRequestID %s", checkout)
         return "ignored_unknown"

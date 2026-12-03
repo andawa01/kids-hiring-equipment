@@ -26,7 +26,7 @@ if settings.sentry_dsn:  # OPS-7: optional error tracking
     try:
         import sentry_sdk
 
-        sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.environment, release=VERSION, traces_sample_rate=0.0)
+        sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.environment, release=VERSION, traces_sample_rate=0.0)  # noqa: E501
     except ImportError:
         log.warning("SENTRY_DSN is set but sentry-sdk is not installed")
 
@@ -91,7 +91,7 @@ def _body(code: str, detail: str, **extra) -> dict:
 
 @app.exception_handler(DomainError)
 async def domain_error(request: Request, exc: DomainError):
-    return JSONResponse(status_code=exc.status_code, content=_body(exc.code, exc.message, **exc.extra), headers=exc.headers)
+    return JSONResponse(status_code=exc.status_code, content=_body(exc.code, exc.message, **exc.extra), headers=exc.headers)  # noqa: E501
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -114,14 +114,14 @@ async def validation_error(request: Request, exc: RequestValidationError):
         for e in exc.errors()
     ]
     summary = "; ".join(f"{e['field']}: {e['message']}" for e in errors[:5])
-    return JSONResponse(status_code=422, content=_body("validation_error", f"Invalid request: {summary}", errors=errors))
+    return JSONResponse(status_code=422, content=_body("validation_error", f"Invalid request: {summary}", errors=errors))  # noqa: E501
 
 
 @app.exception_handler(Exception)
 async def unhandled(request: Request, exc: Exception):
     log.exception("unhandled error")
     return JSONResponse(
-        status_code=500, content=_body("internal_error", "Something went wrong on our side. Quote the request id to support.")
+        status_code=500, content=_body("internal_error", "Something went wrong on our side. Quote the request id to support.")  # noqa: E501
     )
 
 

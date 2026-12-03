@@ -11,7 +11,9 @@ from app.schemas.misc import TransportCreate, TransportOut, TransportUpdate
 from app.services import audit
 
 router = APIRouter(prefix="/transport", tags=["transport"])
-admin_router = APIRouter(prefix="/admin/transport", tags=["admin: transport"], dependencies=[Depends(get_current_admin)])
+admin_router = APIRouter(
+    prefix="/admin/transport", tags=["admin: transport"], dependencies=[Depends(get_current_admin)]
+)
 
 
 @router.get("", response_model=Page[TransportOut], summary="Drivers and boda contacts with tap-to-call links")

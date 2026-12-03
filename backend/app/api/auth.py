@@ -44,7 +44,9 @@ def _set_cookies(response: Response, token: str, csrf: str) -> None:
     response.set_cookie(
         settings.session_cookie_name, token, max_age=age, path="/", secure=secure, httponly=True, samesite=samesite
     )
-    response.set_cookie(settings.csrf_cookie_name, csrf, max_age=age, path="/", secure=secure, httponly=False, samesite=samesite)
+    response.set_cookie(
+        settings.csrf_cookie_name, csrf, max_age=age, path="/", secure=secure, httponly=False, samesite=samesite
+    )
 
 
 def _clear_cookies(response: Response) -> None:
@@ -52,7 +54,7 @@ def _clear_cookies(response: Response) -> None:
         response.delete_cookie(name, path="/", secure=settings.secure_cookies, samesite=settings.cookie_samesite)
 
 
-@router.post("/login", response_model=TokenOut, summary="Sign in (returns a bearer token AND sets a secure session cookie)")
+@router.post("/login", response_model=TokenOut, summary="Sign in - returns bearer token and sets secure session cookie")
 def login(data: LoginIn, request: Request, response: Response, db: DbDep):
     ip, email = client_ip(request), data.email.lower()
     window = settings.login_window_seconds
@@ -153,7 +155,7 @@ def reset_password(data: ResetPasswordIn, db: DbDep):
 
 
 # ------------------------------------------------------------------ two-factor (optional)
-@router.post("/2fa/setup", response_model=TotpSetupOut, summary="Start two-factor: scan the secret in an authenticator app")
+@router.post("/2fa/setup", response_model=TotpSetupOut, summary="Start 2FA: scan secret in authenticator app")
 def totp_setup(admin: AdminDep, db: DbDep):
     if admin.totp_enabled:
         raise DomainError("Two-factor is already on.", 409, "already_enabled")

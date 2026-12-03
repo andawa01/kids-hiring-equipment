@@ -66,7 +66,7 @@ def test_voiding_a_mistake_restores_the_balance(client, paid_setup):
     s = paid_setup
     p = pay(client, s, amount=800, reference="OOPS1").json()["payments"][0]
     r = client.post(
-        f"{API}/admin/bookings/{s['bid']}/payments/{p['id']}/void", headers=s["h"], json={"reason": "typed wrong amount"}
+        f"{API}/admin/bookings/{s['bid']}/payments/{p['id']}/void", headers=s["h"], json={"reason": "typed wrong amount"}  # noqa: E501
     )
     assert r.status_code == 200 and r.json()["balance"] == 2000 and r.json()["payments"][0]["status"] == "voided"
     assert "typed wrong amount" in r.json()["payments"][0]["note"]
@@ -90,7 +90,7 @@ def test_no_payments_on_rejected_requests(client, admin_headers):
     eq = make_equipment(client, admin_headers)
     bid = booking_id(client, admin_headers, book(client, eq["id"], 1).json()["reference"])
     client.post(f"{API}/admin/bookings/{bid}/reject", headers=admin_headers, json={})
-    r = client.post(f"{API}/admin/bookings/{bid}/payments", headers=admin_headers, json={"amount": 10, "method": "cash"})
+    r = client.post(f"{API}/admin/bookings/{bid}/payments", headers=admin_headers, json={"amount": 10, "method": "cash"})  # noqa: E501
     assert r.status_code == 409 and r.json()["code"] == "bad_status"
 
 
@@ -150,11 +150,11 @@ def test_stk_push_then_successful_callback_confirms_the_payment(client, paid_set
     assert r.status_code == 202 and r.json()["status"] == "pending"
     assert mpesa_on.calls == [{"amount": 500, "msisdn": "254712345678", "reference": s["ref"]}]
     detail = client.get(f"{API}/admin/bookings/{s['bid']}", headers=s["h"]).json()
-    assert detail["amount_paid"] == 0 and detail["payments"][0]["status"] == "pending"  # not counted until Safaricom confirms
+    assert detail["amount_paid"] == 0 and detail["payments"][0]["status"] == "pending"  # not counted until Safaricom confirms  # noqa: E501
     assert callback(client, "ws_CO_1").json() == {"ResultCode": 0, "ResultDesc": "Accepted"}
     detail = client.get(f"{API}/admin/bookings/{s['bid']}", headers=s["h"]).json()
     p = detail["payments"][0]
-    assert p["status"] == "confirmed" and p["reference"] == "NLJ7RT61SV" and p["received_at"] and detail["balance"] == 1500
+    assert p["status"] == "confirmed" and p["reference"] == "NLJ7RT61SV" and p["received_at"] and detail["balance"] == 1500  # noqa: E501
     assert callback(client, "ws_CO_1").status_code == 200  # Safaricom retries: harmless
     detail = client.get(f"{API}/admin/bookings/{s['bid']}", headers=s["h"]).json()
     assert len(detail["payments"]) == 1 and detail["amount_paid"] == 500
@@ -206,7 +206,7 @@ def test_customer_can_pay_with_reference_and_phone(client, paid_setup, mpesa_on)
     r = client.post(f"{API}/bookings/pay/mpesa", json={"reference": s["ref"], "phone": s["phone"]})
     assert r.status_code == 202 and "PIN" in r.json()["message"]
     assert mpesa_on.calls[0]["amount"] == 2000  # whole balance by default
-    assert client.post(f"{API}/bookings/pay/mpesa", json={"reference": s["ref"], "phone": "0799999999"}).status_code == 404
+    assert client.post(f"{API}/bookings/pay/mpesa", json={"reference": s["ref"], "phone": "0799999999"}).status_code == 404  # noqa: E501
 
 
 def test_unanswered_prompts_expire(client, paid_setup, mpesa_on):
@@ -259,8 +259,8 @@ def test_daraja_request_matches_the_documented_format(monkeypatch):
     assert seen["stk_url"] == "https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest"
     b = seen["body"]
     assert b["BusinessShortCode"] == b["PartyB"] == "174379" and b["PartyA"] == b["PhoneNumber"] == "254712345678"
-    assert b["Amount"] == 1501 and b["TransactionType"] == "CustomerPayBillOnline" and b["AccountReference"] == "PP-ABCDEFGH"
-    assert base64.b64decode(b["Password"]).decode() == "174379the-passkey" + b["Timestamp"] and len(b["Timestamp"]) == 14
+    assert b["Amount"] == 1501 and b["TransactionType"] == "CustomerPayBillOnline" and b["AccountReference"] == "PP-ABCDEFGH"  # noqa: E501
+    assert base64.b64decode(b["Password"]).decode() == "174379the-passkey" + b["Timestamp"] and len(b["Timestamp"]) == 14  # noqa: E501
     assert b["CallBackURL"] == f"https://api.example.com/api/v1/payments/mpesa/callback/{SECRET}"
     # Safaricom refusing the request becomes a clean error
     bad = mpesa.MpesaClient(

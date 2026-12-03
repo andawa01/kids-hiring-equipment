@@ -1,200 +1,149 @@
-from datetime import date
-from decimal import Decimal
-from typing import Literal
-from uuid import UUID
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, Field, model_validator
 
-class EquipmentAvailability(BaseModel):
-    pass
-
-from app.models.catalog import AgeCategory, Package
-from app.schemas.booking import normalize_ke_phone
+from app.models.catalog import AgeCategory, DiscountType, OfferScope
+from app.schemas.common import Money, ORMModel
 
 
-class EquipmentOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
-    name: str
-    slug: str
-    description: str
-    image_url: str | None
-    category: str | None
-    price_per_day: Decimal
-
-
-class PackageItemOut(BaseModel):
-    equipment_id: UUID
-    name: str
-    quantity: int
-
-
-class PackageOut(BaseModel):
-    id: UUID
-    name: str
-    description: str
-    age_category: str
-    price: Decimal
-    items: list[PackageItemOut]
-
-
-class AdminPackageOut(PackageOut):
-    is_active: bool
-
-
-class PackageItemIn(BaseModel):
-    equipment_id: UUID
-    quantity: int = Field(default=1, ge=1, le=50)
-
-
-class PackageCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=200)
-    description: str = ""
-    age_category: AgeCategory
-    price: Decimal = Field(ge=0)
-    is_active: bool = True
-    items: list[PackageItemIn] = Field(min_length=1)
-
-
-class PackageUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=200)
-    description: str | None = None
-    age_category: AgeCategory | None = None
-    price: Decimal | None = Field(default=None, ge=0)
-    is_active: bool | None = None
-
-
-class PackageItemUpdate(BaseModel):
-    quantity: int = Field(ge=1, le=50)
-
-
-def package_to_out(p: Package, *, admin: bool = False) -> PackageOut | AdminPackageOut:
-    items = [
-        PackageItemOut(equipment_id=i.equipment_id, name=i.equipment.name, quantity=i.quantity)
-        for i in p.items
-    ]
-    if admin:
-        return AdminPackageOut(
-            id=p.id, name=p.name, description=p.description, age_category=p.age_category,
-            price=p.price, items=items, is_active=p.is_active,
-        )
-    return PackageOut(
-        id=p.id, name=p.name, description=p.description, age_category=p.age_category,
-        price=p.price, items=items,
-    )
-
-
-class OfferOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
-    title: str
-    description: str
-    discount_type: str
-    discount_value: Decimal
-    starts_on: date | None
-    ends_on: date | None
-
-
-class AdminOfferOut(OfferOut):
-    is_active: bool
-
-
-class OfferCreate(BaseModel):
-    title: str = Field(min_length=2, max_length=200)
-    description: str = ""
-    discount_type: Literal["percent", "fixed"] = "percent"
-    discount_value: Decimal = Field(gt=0)
-    starts_on: date | None = None
-    ends_on: date | None = None
+# ---------- Equipment ----------
+class EquipmentBase(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=5000)
+    category: str = Field(default="General", max_length=80)
+    image_url: str | None = None
+    gallery: list[str] = Field(default=[], max_length=12)
+    price_per_day: Money = Field(ge=0)
     is_active: bool = True
 
 
-class OfferUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=2, max_length=200)
-    description: str | None = None
-    discount_type: Literal["percent", "fixed"] | None = None
-    discount_value: Decimal | None = Field(default=None, gt=0)
-    starts_on: date | None = None
-    ends_on: date | None = None
+class EquipmentCreate(EquipmentBase):
+    total_units: int = Field(default=1, ge=0)
+
+
+class EquipmentUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    description: str | None = Field(default=None, max_length=5000)
+    category: str | None = Field(default=None, max_length=80)
+    image_url: str | None = None
+    gallery: list[str] | None = Field(default=None, max_length=12)
+    price_per_day: Money | None = Field(default=None, ge=0)
     is_active: bool | None = None
+    total_units: int | None = Field(default=None, ge=0)
 
 
-class TransportOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
-    name: str
-    phone: str
-    area: str | None
-    type: str
-
-
-class AdminTransportOut(TransportOut):
-    is_active: bool
-
-
-class TransportCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
-    phone: str
-    area: str | None = Field(default=None, max_length=200)
-    type: Literal["driver", "boda"] = "driver"
-    is_active: bool = True
-
-    @field_validator("phone")
-    @classmethod
-    def _phone(cls, v: str) -> str:
-        return normalize_ke_phone(v)
-
-
-class TransportUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=120)
-    phone: str | None = None
-    area: str | None = Field(default=None, max_length=200)
-    type: Literal["driver", "boda"] | None = None
-    is_active: bool | None = None
-
-    @field_validator("phone")
-    @classmethod
-    def _phone(cls, v: str | None) -> str | None:
-        return normalize_ke_phone(v) if v is not None else v
+class EquipmentOut(EquipmentBase, ORMModel):
+    id: int
+    total_units: int
+    created_at: datetime | None = None
 
 
 class DayAvailability(BaseModel):
     date: date
-    available: int
+    total_units: int
+    booked_units: int
+    available_units: int
 
 
-class SettingUpdate(BaseModel):
-    value: str = Field(max_length=500)
+class EquipmentAvailability(BaseModel):
+    equipment_id: int
+    days: list[DayAvailability]
+    min_available: int
 
 
-class SettingOut(BaseModel):
-    key: str
-    value: str
+# ---------- Packages ----------
+class PackageItemIn(BaseModel):
+    equipment_id: int
+    quantity: int = Field(default=1, ge=1, le=100)
 
 
-# ---- admin inputs ----
-class EquipmentCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=200)
-    description: str = ""
+class PackageItemOut(ORMModel):
+    equipment_id: int
+    equipment_name: str
+    quantity: int
+
+
+class PackageBase(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=5000)
+    age_category: AgeCategory
+    price: Money = Field(gt=0)
     image_url: str | None = None
-    category: str | None = None
-    price_per_day: Decimal = Field(ge=0)
-    total_quantity: int = Field(ge=0, default=1)
+    is_active: bool = True
 
 
-class EquipmentUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=200)
+class PackageCreate(PackageBase):
+    items: list[PackageItemIn] = Field(min_length=1, max_length=50)
+
+
+class PackageUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
     description: str | None = None
+    age_category: AgeCategory | None = None
+    price: Money | None = Field(default=None, gt=0)
     image_url: str | None = None
-    category: str | None = None
-    price_per_day: Decimal | None = Field(default=None, ge=0)
+    is_active: bool | None = None
+    items: list[PackageItemIn] | None = Field(default=None, min_length=1, max_length=50)
+
+
+class PackageOut(PackageBase, ORMModel):
+    id: int
+    items: list[PackageItemOut]
+    is_bookable: bool = Field(description="false if an item is switched off or the package needs more units than exist")
+
+
+# ---------- Offers ----------
+class OfferBase(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=2000)
+    discount_type: DiscountType
+    discount_value: Money = Field(gt=0)
+    max_discount: Money | None = Field(default=None, gt=0, description="cap for the discount (useful for % offers)")
+    min_subtotal: Money | None = Field(default=None, gt=0, description="offer only applies from this amount")
+    applies_to: OfferScope = OfferScope.ALL
+    equipment_id: int | None = None
+    package_id: int | None = None
+    starts_on: date | None = None
+    ends_on: date | None = None
+    is_active: bool = True
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.discount_type == DiscountType.PERCENT and self.discount_value > 100:
+            raise ValueError("A percentage discount cannot be more than 100.")
+        if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
+            raise ValueError("ends_on cannot be before starts_on.")
+        if self.applies_to == OfferScope.ALL and (self.equipment_id or self.package_id):
+            raise ValueError("A whole-booking offer cannot target one item or package.")
+        if self.applies_to == OfferScope.EQUIPMENT and self.package_id:
+            raise ValueError("An equipment offer cannot target a package.")
+        if self.applies_to == OfferScope.PACKAGE and self.equipment_id:
+            raise ValueError("A package offer cannot target equipment.")
+        return self
+
+
+class OfferCreate(OfferBase):
+    pass
+
+
+class OfferUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    description: str | None = None
+    discount_type: DiscountType | None = None
+    discount_value: Money | None = Field(default=None, gt=0)
+    max_discount: Money | None = Field(default=None, gt=0)
+    min_subtotal: Money | None = Field(default=None, gt=0)
+    applies_to: OfferScope | None = None
+    equipment_id: int | None = None
+    package_id: int | None = None
+    starts_on: date | None = None
+    ends_on: date | None = None
     is_active: bool | None = None
 
 
+class OfferOut(OfferBase, ORMModel):
+    id: int
+
+
 class InventoryUpdate(BaseModel):
-    total_quantity: int = Field(ge=0)
-
-
-class LoginIn(BaseModel):
-    email: str
-    password: str
+    total_units: int = Field(ge=0)

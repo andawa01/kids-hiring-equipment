@@ -63,7 +63,7 @@ def test_availability_is_fast_and_uses_few_queries_with_hundreds_of_bookings(cli
     event.listen(engine, "before_cursor_execute", count)
     try:
         t0 = time.perf_counter()
-        days = client.get(f"{API}/equipment/{eq['id']}/availability", params={"start": future(0), "end": future(365)}).json()[
+        days = client.get(f"{API}/equipment/{eq['id']}/availability", params={"start": future(0), "end": future(365)}).json()[  # noqa: E501
             "days"
         ]
         elapsed, queries = time.perf_counter() - t0, counter["n"]
@@ -74,7 +74,7 @@ def test_availability_is_fast_and_uses_few_queries_with_hundreds_of_bookings(cli
     assert elapsed < 1.5, f"{elapsed:.2f}s for 366 days with 600 bookings"
     t0 = time.perf_counter()
     with SessionLocal() as db:
-        availability.ensure_available(db, {eq["id"]: 5}, today_local() + timedelta(days=30), today_local() + timedelta(days=40))
+        availability.ensure_available(db, {eq["id"]: 5}, today_local() + timedelta(days=30), today_local() + timedelta(days=40))  # noqa: E501
     assert time.perf_counter() - t0 < 0.5
 
 
@@ -101,7 +101,7 @@ def test_scheduled_jobs_run_and_report(client, admin_headers):
         minute = maintenance.run_minute_jobs(db)
         assert minute["holds_expired"] == 1 and set(minute) == {"holds_expired", "bookings_completed", "stk_expired"}
         daily = maintenance.run_daily_jobs(db)
-        assert {"anonymised_customers", "overbookings", "revoked_tokens", "idempotency_keys", "rate_events"} <= set(daily)
+        assert {"anonymised_customers", "overbookings", "revoked_tokens", "idempotency_keys", "rate_events"} <= set(daily)  # noqa: E501
     from app.tasks.scheduler import daily_once, sweep_once
 
     assert sweep_once()["holds_expired"] == 0 and "overbookings" in daily_once()
@@ -140,7 +140,7 @@ def test_postgres_has_check_constraints_indexes_and_triggers():
             )
         ).scalar()
         triggers = conn.execute(text("SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'trg_%_updated_at'")).scalar()
-        checks = conn.execute(text("SELECT count(*) FROM pg_constraint WHERE contype='c' AND conname LIKE 'ck_%_%'")).scalar()
+        checks = conn.execute(text("SELECT count(*) FROM pg_constraint WHERE contype='c' AND conname LIKE 'ck_%_%'")).scalar()  # noqa: E501
     assert bad == 0 and triggers == 6 and checks >= 10
     with pytest.raises(Exception, match="ck_transport_kind"):  # the database itself refuses a bad value
         with engine.begin() as conn:

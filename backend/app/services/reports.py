@@ -12,7 +12,7 @@ from app.services.availability import item_demand
 
 def dashboard(db: Session) -> dict:
     today = today_local()
-    pending = db.execute(select(func.count()).select_from(Booking).where(Booking.status == BookingStatus.PENDING)).scalar_one()
+    pending = db.execute(select(func.count()).select_from(Booking).where(Booking.status == BookingStatus.PENDING)).scalar_one()  # noqa: E501
     upcoming = db.execute(
         select(func.count())
         .select_from(Booking)
@@ -38,8 +38,8 @@ def dashboard(db: Session) -> dict:
         for item in booking.items:
             for eid, qty in item_demand(item).items():
                 units[eid] = units.get(eid, 0) + qty
-    names = {e.id: e.name for e in db.execute(select(Equipment).where(Equipment.id.in_(list(units)))).scalars()} if units else {}
-    equipment_out = [{"equipment_id": eid, "name": names.get(eid, str(eid)), "units": n} for eid, n in sorted(units.items())]
+    names = {e.id: e.name for e in db.execute(select(Equipment).where(Equipment.id.in_(list(units)))).scalars()} if units else {}  # noqa: E501
+    equipment_out = [{"equipment_id": eid, "name": names.get(eid, str(eid)), "units": n} for eid, n in sorted(units.items())]  # noqa: E501
 
     month_start = utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     revenue = db.execute(

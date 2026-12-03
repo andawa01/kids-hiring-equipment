@@ -139,7 +139,7 @@ def build_quote(db: Session, items: list, start: date, end: date, on: date | Non
             for part in pkg.items:
                 if not part.equipment.is_active:
                     raise DomainError(
-                        f"'{part.equipment.name}' in package '{pkg.name}' is not currently available.", 409, "package_unavailable"
+                        f"'{part.equipment.name}' in package '{pkg.name}' is not currently available.", 409, "package_unavailable"  # noqa: E501
                     )
             unit = money(pkg.price)
             line = QuoteLine(
@@ -150,7 +150,7 @@ def build_quote(db: Session, items: list, start: date, end: date, on: date | Non
                 qty,
                 unit,
                 money(unit * qty),
-                contents=[{"equipment_id": p.equipment_id, "name": p.equipment.name, "quantity": p.quantity} for p in pkg.items],
+                contents=[{"equipment_id": p.equipment_id, "name": p.equipment.name, "quantity": p.quantity} for p in pkg.items],  # noqa: E501
             )
             scope = OfferScope.PACKAGE
             matches = [o for o in offers if o.applies_to == scope and o.package_id in (None, pkg.id)]

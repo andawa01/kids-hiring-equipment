@@ -44,7 +44,8 @@ admin_router = APIRouter(prefix="/admin", tags=["admin: bookings"], dependencies
 
 
 def _owner_email(db) -> str:
-    return site_settings.get(db, "owner_notification_email") or env.owner_email or site_settings.get(db, "business_email")
+    return (site_settings.get(db, "owner_notification_email")
+            or env.owner_email or site_settings.get(db, "business_email"))
 
 
 def _guest(request: Request, fn):
@@ -93,7 +94,8 @@ def create_booking(
     db: DbDep,
     idempotency_key: IdemKey = None,
 ):
-    """Send an `Idempotency-Key` header: if your request is retried, the SAME booking comes back (200) instead of a duplicate."""
+    """Send an `Idempotency-Key` header: if your request is retried,
+    the SAME booking comes back (200) instead of a duplicate."""
     if env.rate_limit_bookings_per_hour:
         ratelimit.enforce(f"book:{client_ip(request)}", env.rate_limit_bookings_per_hour, 3600)
     booking, replayed = svc.create_booking(db, data, idempotency_key)
@@ -108,7 +110,8 @@ def create_booking(
 
 
 @router.post(
-    "/lookup", response_model=BookingPublicOut, summary="Look up your booking (reference + phone in the body, not the URL)"
+    "/lookup", response_model=BookingPublicOut,
+    summary="Look up your booking (reference + phone in body)"
 )
 def lookup(data: LookupIn, request: Request, db: DbDep):
     return _guest(request, lambda: svc.lookup_public(db, data.reference, data.phone))
@@ -124,11 +127,18 @@ def cancel(data: CancelIn, request: Request, background: BackgroundTasks, db: Db
 
 
 @router.post(
-    "/reschedule", response_model=BookingPublicOut, summary="Customer moves their booking to other dates of the same length"
+    "/reschedule", response_model=BookingPublicOut,
+    summary="Customer moves booking to other dates of same length"
 )
 def reschedule(data: RescheduleIn, request: Request, background: BackgroundTasks, db: DbDep):
-    booking = _guest(request, lambda: svc.customer_reschedule(db, data.reference, data.phone, data.start_date, data.end_date))
-    background.add_task(notifications.notify_owner_customer_change, notifications.snapshot(booking), "moved", _owner_email(db))
+    booking = _guest(
+        request,
+        lambda: svc.customer_reschedule(db, data.reference, data.phone, data.start_date, data.end_date)
+    )
+    background.add_task(
+        notifications.notify_owner_customer_change,
+        notifications.snapshot(booking), "moved", _owner_email(db)
+    )
     return booking
 
 
@@ -143,7 +153,8 @@ def pay_mpesa(data: MpesaPayIn, request: Request, db: DbDep):
     booking = _guest(request, lambda: svc.lookup_public(db, data.reference, data.phone))
     payment = payments.initiate_mpesa(db, booking, data.amount, data.mpesa_phone, who="customer")
     return PaymentStartedOut(
-        payment_id=payment.id, status=payment.status, message="Check your phone and enter your M-Pesa PIN to finish paying."
+        payment_id=payment.id, status=payment.status,
+        message="Check your phone and enter your M-Pesa PIN to finish paying."
     )
 
 
@@ -244,21 +255,24 @@ def approve(booking_id: int, body: DecisionIn, admin: AdminDep, background: Back
 @admin_router.post("/bookings/{booking_id}/reject", response_model=BookingAdminOut)
 def reject(booking_id: int, body: DecisionIn, admin: AdminDep, background: BackgroundTasks, db: DbDep):
     return _decide(
-        "reject", lambda: svc.reject_booking(db, booking_id, admin, body.note), booking_id, body, admin, background, db, True
+        "reject", lambda: svc.reject_booking(db, booking_id, admin, body.note),
+        booking_id, body, admin, background, db, True
     )
 
 
 @admin_router.post("/bookings/{booking_id}/cancel", response_model=BookingAdminOut)
 def cancel_booking(booking_id: int, body: DecisionIn, admin: AdminDep, background: BackgroundTasks, db: DbDep):
     return _decide(
-        "cancel", lambda: svc.cancel_booking(db, booking_id, admin, body.note), booking_id, body, admin, background, db, True
+        "cancel", lambda: svc.cancel_booking(db, booking_id, admin, body.note),
+        booking_id, body, admin, background, db, True
     )
 
 
 @admin_router.post("/bookings/{booking_id}/complete", response_model=BookingAdminOut)
 def complete(booking_id: int, body: DecisionIn, admin: AdminDep, background: BackgroundTasks, db: DbDep):
     return _decide(
-        "complete", lambda: svc.complete_booking(db, booking_id, admin, body.note), booking_id, body, admin, background, db, False
+        "complete", lambda: svc.complete_booking(db, booking_id, admin, body.note),
+        booking_id, body, admin, background, db, False
     )
 
 
@@ -295,7 +309,10 @@ def add_payment(booking_id: int, body: PaymentIn, admin: AdminDep, db: DbDep, id
 )
 def void_payment(booking_id: int, payment_id: int, body: VoidIn, admin: AdminDep, db: DbDep):
     booking = payments.void_payment(db, booking_id, payment_id, admin, body.reason)
-    audit.add(db, admin, "payment_voided", "booking", booking.id, after={"payment_id": payment_id, "reason": body.reason})
+    audit.add(
+        db, admin, "payment_voided", "booking", booking.id,
+        after={"payment_id": payment_id, "reason": body.reason}
+    )
     db.commit()
     return booking
 
@@ -310,7 +327,10 @@ def admin_mpesa(booking_id: int, body: AdminMpesaIn, admin: AdminDep, db: DbDep)
     payment = payments.initiate_mpesa(db, svc.get_booking(db, booking_id), body.amount, body.phone, admin.email)
     audit.add(db, admin, "mpesa_prompt_sent", "booking", booking_id, after={"payment_id": payment.id})
     db.commit()
-    return PaymentStartedOut(payment_id=payment.id, status=payment.status, message="Prompt sent to the customer's phone.")
+    return PaymentStartedOut(
+        payment_id=payment.id, status=payment.status,
+        message="Prompt sent to the customer's phone."
+    )
 
 
 @admin_router.get("/system/integrity", summary="Checks that no equipment is booked beyond what the business owns")

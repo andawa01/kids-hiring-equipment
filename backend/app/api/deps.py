@@ -20,13 +20,17 @@ _KEY = re.compile(r"^[A-Za-z0-9_\-:.]{8,80}$")
 
 def idempotency_key(
     idempotency_key: Annotated[
-        str | None, Header(description="Optional. Send a unique value (e.g. a UUID) so retries never create duplicates.")
+        str | None, Header(description="Optional. Send a unique value so retries never create duplicates.")
     ] = None,
 ) -> str | None:
     if idempotency_key is None:
         return None
     if not _KEY.match(idempotency_key):
-        raise DomainError("Idempotency-Key must be 8-80 characters: letters, numbers, - _ : .", 422, "invalid_idempotency_key")
+        raise DomainError(
+            "Idempotency-Key must be 8-80 chars: letters, numbers, - _ : .",
+            422,
+            "invalid_idempotency_key",
+        )
     return idempotency_key
 
 
