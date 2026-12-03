@@ -228,3 +228,4 @@ def require_owner(admin: Admin = Depends(get_current_admin)) -> Admin:
     if admin.role != AdminRole.OWNER:
         raise Forbidden("Only the owner can do this.")
     return admin
+COOKIE_NAME = "pp_admin_session"

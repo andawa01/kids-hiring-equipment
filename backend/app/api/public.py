@@ -44,7 +44,7 @@ def get_equipment(slug: str, db: Session = Depends(get_db)):
 
 @router.get("/equipment/{equipment_id}/availability", response_model=list[DayAvailability])
 def equipment_availability(
-    equipment_id: UUID,
+    equipment_id: int,
     from_: date = Query(alias="from"),
     to: date = Query(),
     db: Session = Depends(get_db),

@@ -48,4 +48,14 @@ class AvailabilityError(DomainError):
 
     def __init__(self, shortages: list[dict]):
         super().__init__("Not enough stock available for the selected dates.", 409, "not_available", {"shortages": shortages})
-        self.shortages = shortages
+
+
+class AppError(DomainError):
+    """Convenience exception for API responses.
+
+    Accepts args in the friend-compatible order: (status_code, code, message, extra, headers).
+    Normalizes to DomainError order: (message, status_code, code, extra, headers).
+    """
+
+    def __init__(self, status_code: int, code: str, message: str, extra: dict | None = None, headers: dict | None = None):
+        super().__init__(message, status_code, code, extra, headers)

@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     # ---- security -------------------------------------------------------
     secret_key: str = DEFAULT_SECRET
     access_token_minutes: int = 480
+    jwt_expire_minutes: int = 480
     session_cookie_name: str = "pp_session"
     csrf_cookie_name: str = "pp_csrf"
     cookie_secure: bool | None = None  # default: True in prod

@@ -423,3 +423,11 @@ def anonymise_old_customers(db: Session, older_than_days: int | None = None) -> 
         count += 1
     db.commit()
     return count
+
+def create_booking_idempotent(db: Session, data: BookingCreate, *, key: str | None) -> tuple[Booking, bool]:
+    """Stub: idempotent booking creation not fully implemented."""
+    if key is None:
+        booking, replayed = create_booking(db, data)
+        return booking, replayed
+    booking, replayed = create_booking(db, data)
+    return booking, replayed

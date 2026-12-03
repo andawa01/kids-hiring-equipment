@@ -1,14 +1,27 @@
 import enum
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, enum_check, enum_col
 
 
-class AgeCategory(str, enum.Enum):
+class AgeCategory(enum.StrEnum):
     KIDS = "kids"
     TEENAGERS = "teenagers"
     YOUTHS = "youths"
@@ -16,12 +29,12 @@ class AgeCategory(str, enum.Enum):
     ELDERLY = "elderly"
 
 
-class DiscountType(str, enum.Enum):
+class DiscountType(enum.StrEnum):
     PERCENT = "percent"
     FIXED = "fixed"
 
 
-class OfferScope(str, enum.Enum):
+class OfferScope(enum.StrEnum):
     ALL = "all"  # whole booking
     EQUIPMENT = "equipment"  # equipment lines (one item, or all equipment if no target)
     PACKAGE = "package"  # package lines (one package, or all packages if no target)
@@ -31,6 +44,8 @@ class Equipment(Base):
     __tablename__ = "equipment"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[str] = mapped_column(String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
+    slug: Mapped[str] = mapped_column(String(160), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(160), index=True)
     description: Mapped[str] = mapped_column(Text, default="")
     category: Mapped[str] = mapped_column(String(80), default="General", index=True)
@@ -72,6 +87,8 @@ class Package(Base):
     __tablename__ = "packages"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[str] = mapped_column(String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
+    slug: Mapped[str] = mapped_column(String(160), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(160), index=True)
     description: Mapped[str] = mapped_column(Text, default="")
     age_category: Mapped[AgeCategory] = mapped_column(enum_col(AgeCategory), index=True)

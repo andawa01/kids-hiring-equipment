@@ -25,9 +25,10 @@ def login(data: LoginIn, response: Response, db: Session = Depends(get_db)):
     admin = db.scalar(select(Admin).where(Admin.email == data.email.lower()))
     if not admin or not admin.is_active or not verify_password(data.password, admin.password_hash):
         raise AppError(401, "invalid_credentials", "Incorrect email or password.")
+    token, _, exp = create_access_token(admin)
     response.set_cookie(
-        COOKIE_NAME, create_access_token(admin.id), httponly=True,
-        secure=get_settings().cookie_secure, samesite="lax",
+        COOKIE_NAME, token, httponly=True,
+        secure=get_settings().cookie_secure is True, samesite="lax",
         max_age=get_settings().jwt_expire_minutes * 60,
     )
     return {"email": admin.email}
@@ -54,18 +55,18 @@ def list_bookings(status: str | None = None, db: Session = Depends(get_db), _: A
 
 
 @router.post("/bookings/{booking_id}/approve", response_model=AdminBookingOut)
-def approve(booking_id: UUID, db: Session = Depends(get_db), admin: Admin = Depends(get_current_admin)):
-    return booking_to_out(bookings.approve_booking(db, booking_id, admin_id=admin.id), admin=True)
+def approve(booking_id: int, db: Session = Depends(get_db), admin: Admin = Depends(get_current_admin)):
+    return booking_to_out(bookings.approve_booking(db, booking_id, admin), admin=True)
 
 
 @router.post("/bookings/{booking_id}/reject", response_model=AdminBookingOut)
-def reject(booking_id: UUID, db: Session = Depends(get_db), admin: Admin = Depends(get_current_admin)):
-    return booking_to_out(bookings.reject_booking(db, booking_id, admin_id=admin.id), admin=True)
+def reject(booking_id: int, db: Session = Depends(get_db), admin: Admin = Depends(get_current_admin)):
+    return booking_to_out(bookings.reject_booking(db, booking_id, admin), admin=True)
 
 
 @router.post("/bookings/{booking_id}/cancel", response_model=AdminBookingOut)
-def cancel(booking_id: UUID, db: Session = Depends(get_db), admin: Admin = Depends(get_current_admin)):
-    return booking_to_out(bookings.cancel_booking(db, booking_id, admin_id=admin.id), admin=True)
+def cancel(booking_id: int, db: Session = Depends(get_db), admin: Admin = Depends(get_current_admin)):
+    return booking_to_out(bookings.cancel_booking(db, booking_id, admin), admin=True)
 
 
 # ---------------- equipment & inventory ----------------
@@ -82,7 +83,7 @@ def admin_list_equipment(db: Session = Depends(get_db), _: Admin = Depends(get_c
 def create_equipment(data: EquipmentCreate, db: Session = Depends(get_db), _: Admin = Depends(get_current_admin)):
     slug = base = _slugify(data.name)
     n = 2
-    while db.scalar(select(Equipment.id).where(Equipment.slug == slug)):
+    while db.scalar(select(Equipment.id).where(Equipment.slug == slug)) is not None:
         slug, n = f"{base}-{n}", n + 1
     item = Equipment(
         name=data.name, slug=slug, description=data.description, image_url=data.image_url,
@@ -118,21 +119,21 @@ def update_inventory(
         raise NotFound("Equipment not found")
 
     # Lowering stock must not invalidate stock that is already held (BOOK-1).
-    if data.total_quantity < inv.total_quantity:
+    if data.total_units < inv.total_units:
         peak, peak_from = availability.peak_held_ahead(db, equipment_id, now=datetime.now(UTC))
-        if data.total_quantity < peak:
+        if data.total_units < peak:
             db.rollback()
             raise AppError(
                 409,
                 "inventory_below_holds",
-                f"Cannot set stock to {data.total_quantity}: {peak} unit(s) are already held.",
+                f"Cannot set stock to {data.total_units}: {peak} unit(s) are already held.",
                 {
-                    "requested_total": data.total_quantity,
+                    "requested_total": data.total_units,
                     "peak_held": peak,
                     "from": peak_from.isoformat() if peak_from else None,
                 },
             )
 
-    inv.total_quantity = data.total_quantity
+    inv.total_units = data.total_units
     db.commit()
-    return {"equipment_id": equipment_id, "total_quantity": inv.total_quantity}
+    return {"equipment_id": equipment_id, "total_units": inv.total_units}
