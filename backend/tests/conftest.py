@@ -1,111 +1,135 @@
+"""Tests build the database with the REAL migrations (alembic upgrade head), so model/migration drift is caught.
+Default: SQLite (fast). For the full concurrency tests use PostgreSQL:
+    PARTYPLAY_TEST_PGSERVER=1 pytest            (throw-away PostgreSQL via the `pgserver` package)
+    TEST_DATABASE_URL=postgresql+psycopg://...  (your own PostgreSQL)"""
+
 import os
-import uuid
+import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 
-from dotenv import load_dotenv
+_pg = None
+if os.environ.get("PARTYPLAY_TEST_PGSERVER") and not os.environ.get("TEST_DATABASE_URL"):
+    import pgserver
 
-# Load backend/.env so TEST_DATABASE_URL is picked up regardless of the CWD.
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    _pgdir = tempfile.mkdtemp(prefix="pp_pg_")
+    _pg = pgserver.get_server(_pgdir)
+    os.environ["TEST_DATABASE_URL"] = _pg.get_uri().replace("postgresql://", "postgresql+psycopg://")
 
-# Must be set before the app is imported so the engine points at the test database.
-os.environ["DATABASE_URL"] = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql+psycopg://partyplay:partyplay@localhost:5434/partyplay_test"
+_url = os.environ.get("TEST_DATABASE_URL")
+if not _url:
+    _url = f"sqlite:///{os.path.join(tempfile.mkdtemp(prefix='pp_sqlite_'), 'test.db')}"
+os.environ.update(
+    {
+        "DATABASE_URL": _url,
+        "ENVIRONMENT": "test",
+        "RUN_SCHEDULER": "false",
+        "SECRET_KEY": "test-secret-key-test-secret-key-1234",
+        "LOG_LEVEL": "WARNING",
+        "LOG_JSON": "false",
+        "RATE_LIMIT_BOOKINGS_PER_HOUR": "0",
+        "RATE_LIMIT_LOOKUP_FAILURES": "0",
+        "RATE_LIMIT_FORGOT_PER_HOUR": "0",
+        "ENABLE_LEGACY_PREFIX": "true",
+    }
 )
 
-from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
-from zoneinfo import ZoneInfo
+import warnings  # noqa: E402
 
-import pytest
-from sqlalchemy import text
+import pytest  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 
-from app.core.db import SessionLocal, engine
-from app.core.security import hash_password
-from app.models import Admin, Base, Equipment, EquipmentInventory, Package, PackageItem
-from app.schemas.booking import BookingCreate
+from alembic import command  # noqa: E402
 
-BASE_DATE = datetime.now(ZoneInfo("Africa/Nairobi")).date() + timedelta(days=30)
+warnings.filterwarnings("ignore", message=".*Decimal.*")
 
+from app.core.config import settings  # noqa: E402
+from app.core.database import Base, SessionLocal, engine  # noqa: E402
+from app.core.security import hash_password  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Admin  # noqa: E402
 
-def D(n: int) -> date:
-    """Day n of the test calendar (always in the future, so date validation passes)."""
-    return BASE_DATE + timedelta(days=n)
+IS_POSTGRES = engine.dialect.name == "postgresql"
+API = settings.api_prefix  # /api/v1
+OWNER_EMAIL, OWNER_PASSWORD = "owner@test.com", "Sup3r-Secret-Pass!"
+BASE = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _schema():
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+def migrated_db():
+    cfg = Config(str(BASE / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BASE / "alembic"))
+    command.upgrade(cfg, "head")
     yield
-    engine.dispose()
 
 
 @pytest.fixture(autouse=True)
-def _clean():
-    yield
+def clean_db(migrated_db):
+    names = [t.name for t in Base.metadata.sorted_tables]
     with engine.begin() as conn:
-        names = ", ".join(t.name for t in Base.metadata.sorted_tables)
-        conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
-
-
-ADMIN_ID = uuid.uuid4()
-ADMIN_EMAIL = "admin@test.dev"
-ADMIN_PASSWORD = "correct-horse-battery"
-
-
-@pytest.fixture(autouse=True)
-def _admin(_clean):
-    """A real admin so status-history foreign keys are satisfied."""
-    with SessionLocal() as session:
-        session.add(Admin(id=ADMIN_ID, email=ADMIN_EMAIL, password_hash=hash_password(ADMIN_PASSWORD)))
-        session.commit()
-
-
-@pytest.fixture
-def db():
-    with SessionLocal() as session:
-        yield session
-
-
-@pytest.fixture
-def make_equipment(db):
-    def _make(name="Bouncing Castle", qty=5, price="5000"):
-        e = Equipment(name=name, slug=name.lower().replace(" ", "-"), price_per_day=Decimal(price),
-                      inventory=EquipmentInventory(total_quantity=qty))
-        db.add(e)
+        if IS_POSTGRES:
+            conn.execute(text("TRUNCATE TABLE " + ", ".join(names) + " RESTART IDENTITY CASCADE"))
+        else:
+            for n in reversed(names):
+                conn.execute(text(f"DELETE FROM {n}"))
+    with SessionLocal() as db:
+        db.add(Admin(email=OWNER_EMAIL, full_name="Owner", password_hash=hash_password(OWNER_PASSWORD)))
         db.commit()
-        return e
-    return _make
+    yield
 
 
 @pytest.fixture
-def make_package(db):
-    def _make(name, price, contents: dict, category="kids"):
-        p = Package(name=name, age_category=category, price=Decimal(price))
-        for equipment, qty in contents.items():
-            p.items.append(PackageItem(equipment_id=equipment.id, quantity=qty))
-        db.add(p)
-        db.commit()
-        return p
-    return _make
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def login(client, email=OWNER_EMAIL, password=OWNER_PASSWORD, **extra):
+    return client.post(f"{API}/auth/login", json={"email": email, "password": password, **extra})
 
 
 @pytest.fixture
-def payload():
-    """Build a BookingCreate. items = [(equipment, qty)], packages = [(package, qty)]."""
-    counter = iter(range(1, 10_000))
-
-    def _build(start, end, items=(), packages=(), phone=None):
-        n = next(counter)
-        return BookingCreate(
-            start_date=start, end_date=end,
-            items=[{"equipment_id": e.id, "quantity": q} for e, q in items],
-            packages=[{"package_id": p.id, "quantity": q} for p, q in packages],
-            customer={"name": f"Customer {n}", "phone": phone or f"0712{n:06d}"},
-        )
-    return _build
+def admin_headers(client):
+    r = login(client)
+    assert r.status_code == 200, r.text
+    client.cookies.clear()  # tests of the bearer token must not accidentally use the cookie
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
-@pytest.fixture
-def now():
-    return datetime.now(UTC)
+def make_equipment(client, admin_headers, name="Bouncing Castle", price=3500, units=5, **extra):
+    r = client.post(
+        f"{API}/admin/equipment",
+        headers=admin_headers,
+        json={"name": name, "price_per_day": price, "total_units": units, **extra},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def future(days: int) -> str:
+    return (date.today() + timedelta(days=days)).isoformat()
+
+
+def booking_payload(items, start=10, end=12, phone="0712345678", name="Jane Mwangi", **extra):
+    return {
+        "items": items,
+        "start_date": future(start),
+        "end_date": future(end),
+        "customer": {"full_name": name, "phone": phone, "email": "jane@example.com"},
+        **extra,
+    }
+
+
+def book(client, eq_id, qty, **kw):
+    headers = kw.pop("headers", None)
+    return client.post(f"{API}/bookings", json=booking_payload([{"equipment_id": eq_id, "quantity": qty}], **kw), headers=headers)  # noqa: E501
+
+
+def booking_id(client, headers, reference):
+    return client.get(f"{API}/admin/bookings", headers=headers, params={"q": reference}).json()["items"][0]["id"]
+
+
+def approve(client, headers, bid, **body):
+    return client.post(f"{API}/admin/bookings/{bid}/approve", headers=headers, json=body)

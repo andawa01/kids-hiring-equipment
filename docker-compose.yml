@@ -1,18 +1,40 @@
+# Local / small-server stack:  docker compose up --build
 services:
   db:
     image: postgres:16
     environment:
       POSTGRES_USER: partyplay
       POSTGRES_PASSWORD: partyplay
-      POSTGRES_DB: partyplay_dev
-    ports: ["5434:5432"]
+      POSTGRES_DB: partyplay
+    ports: ["${DB_PORT:-5432}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
-    restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U partyplay -d partyplay_dev"]
+      test: ["CMD-SHELL", "pg_isready -U partyplay -d partyplay"]
       interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://partyplay:partyplay@db:5432/partyplay
+      RUN_SCHEDULER: "false"            # the scheduler container below does the background work
+    ports: ["${API_PORT:-8000}:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+
+  scheduler:                            # expires holds, completes finished rentals, daily housekeeping
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://partyplay:partyplay@db:5432/partyplay
+    command: ["python", "-m", "app.tasks.scheduler"]
+    depends_on:
+      api: {condition: service_started}
+      db: {condition: service_healthy}
+    restart: unless-stopped
+
 volumes:
   pgdata:

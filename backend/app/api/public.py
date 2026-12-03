@@ -1,5 +1,4 @@
 from datetime import UTC, date, datetime
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 from sqlalchemy import select
@@ -8,15 +7,15 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.db import get_db
 from app.core.errors import AppError, NotFound
 from app.models import Booking, Equipment, Offer, Package, PackageItem, SiteSetting, TransportProvider
-from app.schemas.booking import BookingCreate, BookingOut, booking_to_out, normalize_ke_phone
+from app.schemas.booking import BookingCreate, BookingPublicOut, normalize_ke_phone
 from app.schemas.catalog import (
     DayAvailability,
     EquipmentOut,
     OfferOut,
     PackageItemOut,
     PackageOut,
-    TransportOut,
 )
+from app.schemas.misc import TransportOut
 from app.services import availability, bookings
 
 router = APIRouter()
@@ -44,7 +43,7 @@ def get_equipment(slug: str, db: Session = Depends(get_db)):
 
 @router.get("/equipment/{equipment_id}/availability", response_model=list[DayAvailability])
 def equipment_availability(
-    equipment_id: UUID,
+    equipment_id: int,
     from_: date = Query(alias="from"),
     to: date = Query(),
     db: Session = Depends(get_db),
@@ -56,7 +55,7 @@ def equipment_availability(
     if not db.get(Equipment, equipment_id):
         raise NotFound("Equipment not found")
     remaining = availability.remaining_by_day(db, equipment_id, from_, to, now=datetime.now(UTC))
-    return [DayAvailability(date=d, available=n) for d, n in remaining.items()]
+    return [DayAvailability(date=d, total_units=n, booked_units=0, available_units=n) for d, n in remaining.items()]
 
 
 @router.get("/packages", response_model=list[PackageOut])
@@ -72,7 +71,8 @@ def list_packages(age_category: str | None = None, db: Session = Depends(get_db)
     return [
         PackageOut(
             id=p.id, name=p.name, description=p.description, age_category=p.age_category, price=p.price,
-            items=[PackageItemOut(equipment_id=i.equipment_id, name=i.equipment.name, quantity=i.quantity)
+            image_url=p.image_url, is_bookable=p.is_bookable,
+            items=[PackageItemOut(equipment_id=i.equipment_id, equipment_name=i.equipment.name, quantity=i.quantity)
                    for i in p.items],
         )
         for p in db.scalars(stmt)
@@ -101,7 +101,7 @@ def public_settings(db: Session = Depends(get_db)):
     return {r.key: r.value for r in rows}
 
 
-@router.post("/bookings", response_model=BookingOut, status_code=201)
+@router.post("/bookings", response_model=BookingPublicOut, status_code=201)
 def create_booking(
     data: BookingCreate,
     response: Response,
@@ -121,10 +121,10 @@ def create_booking(
     if replayed:
         response.status_code = 200
         response.headers["Idempotent-Replayed"] = "true"
-    return booking_to_out(booking)
+    return BookingPublicOut.model_validate(booking)
 
 
-@router.get("/bookings/{reference}", response_model=BookingOut)
+@router.get("/bookings/{reference}", response_model=BookingPublicOut)
 def get_booking(reference: str, phone: str = Query(), db: Session = Depends(get_db)):
     """Customers look up a booking with its reference AND their phone number."""
     try:
@@ -134,4 +134,4 @@ def get_booking(reference: str, phone: str = Query(), db: Session = Depends(get_
     booking = db.scalar(select(Booking).where(Booking.reference == reference.upper()))
     if not booking or booking.customer.phone != phone:
         raise NotFound("Booking not found")
-    return booking_to_out(booking)
+    return BookingPublicOut.model_validate(booking)
