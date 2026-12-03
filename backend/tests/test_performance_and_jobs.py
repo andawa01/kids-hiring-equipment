@@ -146,7 +146,7 @@ def test_postgres_has_check_constraints_indexes_and_triggers():
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "INSERT INTO transport_providers (name, kind, phone, areas_served, is_active) "
-                    "VALUES ('x','spaceship','1','',true)"
+                    "INSERT INTO transport_providers (uuid, name, kind, phone, areas_served, is_active) "
+                    "VALUES ('test-transport-uuid','x','spaceship','1','',true)"
                 )
             )
