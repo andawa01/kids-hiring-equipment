@@ -61,14 +61,14 @@ viewport; catalogue pages are paginated; images are uploaded, not pasted.
 |---|---|---|---|
 | 3.1 | ✅ **Idempotency**: accept `Idempotency-Key` on `POST /bookings`, persist key→booking, return the original result on replay; bounded TTL (24h) | `BOOK-6` | M |
 | 3.2 | ✅ Guard `PUT /inventory`: reject reductions below peak held units for upcoming dates; return a 409 with the blocking date | `BOOK-1` | M |
-| 3.3 | Reject/auto-expire approval of a lapsed hold | `BOOK-7` | S |
-| 3.4 | Customer cancel (reference + phone) with policy rules (e.g. no cancel after approval X hours before start) | `BOOK-8` | M |
-| 3.5 | Customer reschedule reusing the availability check, keeping the same reference | `BOOK-8` | M |
-| 3.6 | Booking rules: minimum lead time, maximum horizon, blackout dates, max items/quantity per request | `BOOK-12`, `SEC-10` | M |
-| 3.7 | Unique customer phone + `ON CONFLICT` upsert; reference-collision retry | `BOOK-4`, `BOOK-3` | S |
-| 3.8 | Move customer lookup off the query string (`POST /bookings/lookup` with body) | `SEC-5` | S |
-| 3.9 | Rate limit `POST /bookings` and booking lookup (per IP + per phone) | `SEC-12`, `SEC-3` | M |
-| 3.10 | Tests: concurrent approve-vs-create, idempotent replay, inventory-shrink rejection, lapsed-hold approval, reschedule races | `TEST-2` | M |
+| 3.3 | ✅ Reject/auto-expire approval of a lapsed hold | `BOOK-7` | S |
+| 3.4 | ✅ Customer cancel (reference + phone) with policy rules (e.g. no cancel after approval X hours before start) | `BOOK-8` | M |
+| 3.5 | ✅ Customer reschedule reusing the availability check, keeping the same reference | `BOOK-8` | M |
+| 3.6 | ✅ Booking rules: minimum lead time, maximum horizon, blackout dates, max items/quantity per request | `BOOK-12`, `SEC-10` | M |
+| 3.7 | ✅ Unique customer phone + `ON CONFLICT` upsert; reference-collision retry | `BOOK-4`, `BOOK-3` | S |
+| 3.8 | ✅ Move customer lookup off the query string (`POST /bookings/lookup` with body) | `SEC-5` | S |
+| 3.9 | ✅ Rate limit `POST /bookings` and booking lookup (per IP + per phone) | `SEC-12`, `SEC-3` | M |
+| 3.10 | ✅ Tests: concurrent approve-vs-create, idempotent replay, inventory-shrink rejection, lapsed-hold approval, reschedule races | `TEST-2` | M |
 
 **Acceptance:** 10 parallel submits of the same idempotency key produce **one** booking; an admin cannot
 lower stock below a live hold; no sequence of retries, refreshes or approvals can oversell.

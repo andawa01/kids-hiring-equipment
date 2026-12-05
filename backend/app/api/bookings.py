@@ -1,3 +1,4 @@
+import hashlib
 from datetime import date, timedelta
 from typing import Literal
 
@@ -48,16 +49,31 @@ def _owner_email(db) -> str:
             or env.owner_email or site_settings.get(db, "business_email"))
 
 
-def _guest(request: Request, fn):
-    """Guest actions are 'logged in' by reference + phone, so wrong guesses are limited per IP (SEC-12)."""
-    bucket, limit = f"lookup-fail:{client_ip(request)}", env.rate_limit_lookup_failures
+def _phone_bucket(prefix: str, raw_phone: str) -> str | None:
+    """A stable bucket for one phone number without storing the number itself in rate_events."""
+    try:
+        phone = svc.normalize_phone(raw_phone)
+    except DomainError:
+        return None  # invalid numbers are rejected later; the IP limit still applies
+    return f"{prefix}:{hashlib.sha256(phone.encode()).hexdigest()[:16]}"
+
+
+def _guest(request: Request, phone: str, fn):
+    """Guest actions are 'logged in' by reference + phone, so wrong guesses are limited per IP and per phone (SEC-12)."""  # noqa: E501
+    limit = env.rate_limit_lookup_failures
+    buckets = [f"lookup-fail:{client_ip(request)}"]
+    phone_bucket = _phone_bucket("lookup-fail-phone", phone)
+    if phone_bucket:
+        buckets.append(phone_bucket)
     if limit:
-        ratelimit.block_if_over(bucket, limit, 900)
+        for bucket in buckets:
+            ratelimit.block_if_over(bucket, limit, 900)
     try:
         return fn()
     except NotFound:
         if limit:
-            ratelimit.record(bucket)
+            for bucket in buckets:
+                ratelimit.record(bucket)
         raise
 
 
@@ -98,6 +114,9 @@ def create_booking(
     the SAME booking comes back (200) instead of a duplicate."""
     if env.rate_limit_bookings_per_hour:
         ratelimit.enforce(f"book:{client_ip(request)}", env.rate_limit_bookings_per_hour, 3600)
+    phone_bucket = _phone_bucket("book-phone", data.customer.phone)
+    if env.rate_limit_bookings_per_phone_per_hour and phone_bucket:
+        ratelimit.enforce(phone_bucket, env.rate_limit_bookings_per_phone_per_hour, 3600)
     booking, replayed = svc.create_booking(db, data, idempotency_key)
     if replayed:
         response.status_code = 200
@@ -114,12 +133,12 @@ def create_booking(
     summary="Look up your booking (reference + phone in body)"
 )
 def lookup(data: LookupIn, request: Request, db: DbDep):
-    return _guest(request, lambda: svc.lookup_public(db, data.reference, data.phone))
+    return _guest(request, data.phone, lambda: svc.lookup_public(db, data.reference, data.phone))
 
 
 @router.post("/cancel", response_model=BookingPublicOut, summary="Customer cancels their own booking")
 def cancel(data: CancelIn, request: Request, background: BackgroundTasks, db: DbDep):
-    booking = _guest(request, lambda: svc.customer_cancel(db, data.reference, data.phone, data.reason))
+    booking = _guest(request, data.phone, lambda: svc.customer_cancel(db, data.reference, data.phone, data.reason))
     snap = notifications.snapshot(booking)
     background.add_task(notifications.notify_owner_customer_change, snap, "cancelled", _owner_email(db))
     background.add_task(notifications.notify_customer_decision, snap)
@@ -133,7 +152,8 @@ def cancel(data: CancelIn, request: Request, background: BackgroundTasks, db: Db
 def reschedule(data: RescheduleIn, request: Request, background: BackgroundTasks, db: DbDep):
     booking = _guest(
         request,
-        lambda: svc.customer_reschedule(db, data.reference, data.phone, data.start_date, data.end_date)
+        data.phone,
+        lambda: svc.customer_reschedule(db, data.reference, data.phone, data.start_date, data.end_date),
     )
     background.add_task(
         notifications.notify_owner_customer_change,
@@ -150,7 +170,7 @@ def reschedule(data: RescheduleIn, request: Request, background: BackgroundTasks
 )
 def pay_mpesa(data: MpesaPayIn, request: Request, db: DbDep):
     ratelimit.enforce(f"pay:{client_ip(request)}", 10, 3600)
-    booking = _guest(request, lambda: svc.lookup_public(db, data.reference, data.phone))
+    booking = _guest(request, data.phone, lambda: svc.lookup_public(db, data.reference, data.phone))
     payment = payments.initiate_mpesa(db, booking, data.amount, data.mpesa_phone, who="customer")
     return PaymentStartedOut(
         payment_id=payment.id, status=payment.status,

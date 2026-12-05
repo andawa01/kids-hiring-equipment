@@ -10,8 +10,10 @@ from fastapi.testclient import TestClient
 
 from app.core import ratelimit, security
 from app.core.config import Settings, assert_safe_to_start, settings
+from app.core.database import SessionLocal
 from app.core.timeutil import utcnow
 from app.main import app
+from app.models.system import RateEvent
 from tests.conftest import API, OWNER_EMAIL, OWNER_PASSWORD, book, login, make_equipment
 
 ORIGIN = settings.cors_origin_list[0]
@@ -287,6 +289,28 @@ def test_booking_creation_is_rate_limited_per_ip(client, admin_headers, monkeypa
     assert book(client, eq["id"], 1, phone="0700000001").status_code == 201
     assert book(client, eq["id"], 1, phone="0700000002").status_code == 201
     assert book(client, eq["id"], 1, phone="0700000003").status_code == 429
+
+
+def test_booking_creation_is_rate_limited_per_phone(client, admin_headers, monkeypatch):
+    eq = make_equipment(client, admin_headers, units=50)
+    monkeypatch.setattr(settings, "rate_limit_bookings_per_hour", 0)  # isolate the per-phone limit
+    monkeypatch.setattr(settings, "rate_limit_bookings_per_phone_per_hour", 2)
+    assert book(client, eq["id"], 1, phone="0700000011").status_code == 201
+    assert book(client, eq["id"], 1, phone="+254 700 000 011").status_code == 201  # same number, different format
+    assert book(client, eq["id"], 1, phone="0700000011").status_code == 429
+    assert book(client, eq["id"], 1, phone="0700000012").status_code == 201  # another phone is unaffected
+
+
+def test_lookup_failures_are_also_counted_per_phone(client, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_lookup_failures", 2)
+    bad = {"reference": "PP-NOPE1234", "phone": "0711111111"}
+    for _ in range(2):
+        assert client.post(f"{API}/bookings/lookup", json=bad).status_code == 404
+    with SessionLocal() as db:
+        buckets = [e.bucket for e in db.query(RateEvent).all()]
+    phone_buckets = [b for b in buckets if b.startswith("lookup-fail-phone:")]
+    assert len(phone_buckets) == 2 and all("711111111" not in b for b in buckets)  # hashed, no raw phone
+    assert client.post(f"{API}/bookings/lookup", json=bad).status_code == 429
 
 
 def test_references_are_long_enough_to_be_unguessable(client, admin_headers):

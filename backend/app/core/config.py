@@ -45,7 +45,8 @@ class Settings(BaseSettings):
     login_max_failures_ip: int = 20
     login_window_seconds: int = 900
     rate_limit_bookings_per_hour: int = 30  # per IP; 0 = unlimited
-    rate_limit_lookup_failures: int = 10  # wrong reference/phone guesses per IP per 15 min; 0 = unlimited
+    rate_limit_bookings_per_phone_per_hour: int = 10  # per normalised phone; 0 = unlimited
+    rate_limit_lookup_failures: int = 10  # wrong reference/phone guesses per IP AND per phone per 15 min; 0 = unlimited
     rate_limit_forgot_per_hour: int = 5
 
     # ---- booking rules (defaults; the owner can change most in Settings) --
