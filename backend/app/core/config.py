@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     max_rental_days: int = 14
     min_lead_hours: int = 0
     max_advance_days: int = 365
+    availability_max_days: int = 366  # longest date range a calendar request may ask for (inclusive)
     cancel_cutoff_hours: int = 24
     tax_percent: float = 0.0
     currency: str = "KES"

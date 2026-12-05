@@ -19,10 +19,11 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import AvailabilityError
-from app.core.timeutil import utcnow
+from app.core.config import settings
+from app.core.errors import AvailabilityError, DomainError
+from app.core.timeutil import today_local, utcnow
 from app.models.booking import Booking, BookingDemand, BookingItem, BookingStatus, ItemType
-from app.models.catalog import Equipment, EquipmentInventory
+from app.models.catalog import Equipment, EquipmentInventory, Package
 
 
 def days_between(start: date, end: date) -> list[date]:
@@ -147,22 +148,86 @@ def ensure_available(db: Session, demand: dict[int, int], start: date, end: date
         raise AvailabilityError(shortages)
 
 
-def calendar_for_equipment(db: Session, equipment_id: int, start: date, end: date) -> list[dict]:
-    total = (
+def resolve_window(start: date | None, end: date | None) -> tuple[date, date]:
+    """The date range for a calendar request: today..+60 days by default, inclusive, capped by settings."""
+    start = start or today_local()
+    end = end or start + timedelta(days=60)
+    if end < start:
+        raise DomainError("'end' must be on or after 'start'.", 422, "bad_range")
+    if (end - start).days + 1 > settings.availability_max_days:
+        raise DomainError(
+            f"Choose a date range of at most {settings.availability_max_days} days.", 422, "bad_range"
+        )
+    return start, end
+
+
+def calendars_for_equipment(
+    db: Session, equipment_ids: list[int], start: date, end: date
+) -> dict[int, list[dict]]:
+    """Free units per day for several items, using two queries in total (totals + usage).
+
+    The usage read is one indexed query against `booking_demand`, swept with difference arrays,
+    so the cost does not grow with the number of overlapping bookings (BOOK-14 / PERF-3).
+    Dates are inclusive, matching the booking rules.
+    """
+    ids = sorted(set(equipment_ids))
+    if not ids:
+        return {}
+    totals = dict(
         db.execute(
-            select(EquipmentInventory.total_units).where(EquipmentInventory.equipment_id == equipment_id)
-        ).scalar_one_or_none()
-        or 0
+            select(EquipmentInventory.equipment_id, EquipmentInventory.total_units).where(
+                EquipmentInventory.equipment_id.in_(ids)
+            )
+        ).all()
     )
-    usage = usage_by_day(db, [equipment_id], start, end)
+    usage = usage_by_day(db, ids, start, end)
+    days = days_between(start, end)
+    result: dict[int, list[dict]] = {}
+    for eid in ids:
+        total = totals.get(eid, 0)
+        result[eid] = [
+            {
+                "date": day,
+                "total_units": total,
+                "booked_units": usage.get((eid, day), 0),
+                "available_units": max(total - usage.get((eid, day), 0), 0),
+            }
+            for day in days
+        ]
+    return result
+
+
+def calendar_for_equipment(db: Session, equipment_id: int, start: date, end: date) -> list[dict]:
+    return calendars_for_equipment(db, [equipment_id], start, end)[equipment_id]
+
+
+def calendar_for_package(db: Session, package: Package, start: date, end: date) -> list[dict]:
+    """How many copies of a package are free on each day.
+
+    A package needs every constituent item at once, so the answer is the smallest
+    `free units // quantity needed` across its items. If any item is switched off,
+    the package is not bookable and every day reports 0.
+    """
+    days = days_between(start, end)
+    parts = [item for item in package.items if item.quantity > 0]
+    if not parts:
+        return [{"date": day, "available_units": 0} for day in days]
+    ids = [item.equipment_id for item in parts]
+    calendars = calendars_for_equipment(db, ids, start, end)
+    active = dict(
+        db.execute(select(Equipment.id, Equipment.is_active).where(Equipment.id.in_(ids))).all()
+    )
+    bookable = all(active.get(item.equipment_id) for item in parts)
     return [
         {
             "date": day,
-            "total_units": total,
-            "booked_units": usage.get((equipment_id, day), 0),
-            "available_units": max(total - usage.get((equipment_id, day), 0), 0),
+            "available_units": min(
+                calendars[item.equipment_id][index]["available_units"] // item.quantity for item in parts
+            )
+            if bookable
+            else 0,
         }
-        for day in days_between(start, end)
+        for index, day in enumerate(days)
     ]
 
 

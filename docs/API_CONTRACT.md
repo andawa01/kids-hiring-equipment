@@ -42,6 +42,23 @@ curl -X POST $API/bookings/cancel     -d '{"reference":"...","phone":"...","reas
 curl -X POST $API/bookings/pay/mpesa  -d '{"reference":"...","phone":"..."}' -H 'Content-Type: application/json'                         # needs M-Pesa configured
 ```
 
+## Availability & calendar
+Dates are **inclusive**, and every calendar request is capped at `AVAILABILITY_MAX_DAYS` (366 by default; see `CONFIGURATION.md`).
+```bash
+# one item, day by day (start defaults to today; end defaults to start + 60 days)
+curl "$API/equipment/1/availability?start=2026-12-20&end=2027-01-19"
+# -> {"equipment_id":1,"days":[{"date":"2026-12-20","total_units":5,"booked_units":2,"available_units":3},...],"min_available":3}
+
+# a whole calendar viewport in ONE request (comma-separated ids; 1-50 items)
+curl "$API/equipment/availability?equipment_ids=1,2,3&start=2026-12-20&end=2027-01-19"
+# -> {"start_date":"2026-12-20","end_date":"2027-01-19","items":[{"equipment_id":1,"days":[...],"min_available":3},...]}
+
+# a package: complete copies that fit each day = the minimum across its items
+curl "$API/packages/4/availability?start=2026-12-20&end=2027-01-19"
+# -> {"package_id":4,"days":[{"date":"2026-12-20","available_units":1},...],"min_available":1}
+```
+A switched-off item is treated as not found by these endpoints, and makes every package that contains it report `0`.
+
 ## Frequently met error codes
 `not_available` (409, with `shortages`) · `closed_date`, `too_soon`, `too_far_ahead`, `past_date` (422) · `hold_expired` (409) · `cancellation_closed`, `reschedule_closed` (409) · `length_mismatch` (422) · `idempotency_mismatch` (422) · `idempotency_in_progress` (409) · `stock_below_holds` (409) · `duplicate_payment` (409) · `overpayment` (422) · `weak_password` (422) · `invalid_credentials`, `otp_required`, `invalid_otp` (401) · `csrf_failed` (403) · `rate_limited` (429) · `validation_error` (422).
 

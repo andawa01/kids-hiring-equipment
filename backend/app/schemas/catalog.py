@@ -53,6 +53,29 @@ class EquipmentAvailability(BaseModel):
     min_available: int
 
 
+class BatchAvailabilityItem(BaseModel):
+    equipment_id: int
+    days: list[DayAvailability]
+    min_available: int
+
+
+class BatchAvailability(BaseModel):
+    start_date: date
+    end_date: date
+    items: list[BatchAvailabilityItem]
+
+
+class PackageAvailabilityDay(BaseModel):
+    date: date
+    available_units: int = Field(description="how many copies of the whole package are free that day")
+
+
+class PackageAvailability(BaseModel):
+    package_id: int
+    days: list[PackageAvailabilityDay]
+    min_available: int
+
+
 # ---------- Packages ----------
 class PackageItemIn(BaseModel):
     equipment_id: int
