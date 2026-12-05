@@ -22,12 +22,13 @@ admin_router = APIRouter(
 )
 
 SORTS = {
+    "default": (Equipment.sort_order.asc(), Equipment.name.asc()),
     "name": (Equipment.name.asc(),),
     "price_asc": (Equipment.price_per_day.asc(), Equipment.name.asc()),
     "price_desc": (Equipment.price_per_day.desc(), Equipment.name.asc()),
     "newest": (Equipment.created_at.desc(),),
 }
-Sort = Literal["name", "price_asc", "price_desc", "newest"]
+Sort = Literal["default", "name", "price_asc", "price_desc", "newest"]
 
 
 def _filters(stmt, q, category, min_price, max_price):
@@ -51,7 +52,7 @@ def list_equipment(
     category: str | None = None,
     min_price: float | None = Query(None, ge=0),
     max_price: float | None = Query(None, ge=0),
-    sort: Sort = "name",
+    sort: Sort = "default",
 ):
     stmt = _filters(select(Equipment).where(Equipment.is_active.is_(True)), q, category, min_price, max_price)
     return paginate(db, stmt.order_by(*SORTS[sort]), page)
@@ -99,7 +100,7 @@ def admin_list(
     q: str | None = Query(None, max_length=100),
     category: str | None = None,
     active: bool | None = None,
-    sort: Sort = "name",
+    sort: Sort = "default",
 ):
     stmt = _filters(select(Equipment), q, category, None, None)
     if active is not None:

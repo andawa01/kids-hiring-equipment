@@ -17,12 +17,13 @@ router = APIRouter(prefix="/packages", tags=["packages"])
 admin_router = APIRouter(prefix="/admin/packages", tags=["admin: packages"], dependencies=[Depends(get_current_admin)])
 
 SORTS = {
+    "default": (Package.sort_order.asc(), Package.age_category.asc(), Package.price.asc()),
     "category": (Package.age_category.asc(), Package.price.asc()),
     "price_asc": (Package.price.asc(),),
     "price_desc": (Package.price.desc(),),
     "name": (Package.name.asc(),),
 }
-Sort = Literal["category", "price_asc", "price_desc", "name"]
+Sort = Literal["default", "category", "price_asc", "price_desc", "name"]
 
 
 def _build_items(db, items: list[PackageItemIn]) -> list[PackageItem]:
@@ -55,7 +56,7 @@ def list_packages(
     page: PageParams = PageDep,
     age_category: AgeCategory | None = None,
     q: str | None = Query(None, max_length=100),
-    sort: Sort = "category",
+    sort: Sort = "default",
 ):
     stmt = _filters(select(Package).where(Package.is_active.is_(True)), q, age_category)
     return paginate(db, stmt.order_by(*SORTS[sort]), page)
@@ -76,7 +77,7 @@ def admin_list(
     age_category: AgeCategory | None = None,
     q: str | None = Query(None, max_length=100),
     active: bool | None = None,
-    sort: Sort = "category",
+    sort: Sort = "default",
 ):
     stmt = _filters(select(Package), q, age_category)
     if active is not None:

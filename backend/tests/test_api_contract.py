@@ -38,6 +38,37 @@ def test_search_filter_and_sort(client, admin_headers):
     )
 
 
+def test_sort_order_curates_default_listing(client, admin_headers):
+    make_equipment(client, admin_headers, "Zulu Castle", 1000, sort_order=20)
+    make_equipment(client, admin_headers, "Alpha Slide", 1000, sort_order=10)
+    make_equipment(client, admin_headers, "Mike Pit", 1000, sort_order=30)
+    names = lambda **p: [e["name"] for e in client.get(f"{API}/equipment", params=p).json()["items"]]  # noqa: E731
+    assert names() == ["Alpha Slide", "Zulu Castle", "Mike Pit"]
+    assert names(sort="name") == ["Alpha Slide", "Mike Pit", "Zulu Castle"]
+    castle = client.get(f"{API}/equipment", params={"q": "Zulu"}).json()["items"][0]
+    client.patch(f"{API}/admin/equipment/{castle['id']}", headers=admin_headers, json={"sort_order": 5})
+    assert names()[0] == "Zulu Castle"
+
+    items = [{"equipment_id": castle["id"], "quantity": 1}]
+    for name, order in (("Zulu Party", 1), ("Alpha Party", 5)):
+        r = client.post(
+            f"{API}/admin/packages",
+            headers=admin_headers,
+            json={"name": name, "age_category": "kids", "price": 1000, "items": items, "sort_order": order},
+        )
+        assert r.status_code == 201 and r.json()["sort_order"] == order
+    assert [p["name"] for p in client.get(f"{API}/packages").json()["items"]] == ["Zulu Party", "Alpha Party"]
+
+    for name, order, kind in (("Zulu Boda", 1, "boda"), ("Alpha Driver", 5, "driver")):
+        r = client.post(
+            f"{API}/admin/transport",
+            headers=admin_headers,
+            json={"name": name, "kind": kind, "phone": "0700111222", "sort_order": order},
+        )
+        assert r.status_code == 201
+    assert [t["name"] for t in client.get(f"{API}/transport").json()["items"]] == ["Zulu Boda", "Alpha Driver"]
+
+
 def test_patch_and_put_both_update(client, admin_headers):
     eq = make_equipment(client, admin_headers)
     assert (

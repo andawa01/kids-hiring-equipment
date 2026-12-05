@@ -25,7 +25,7 @@ entails") is impossible.
 | 1.3 | Admin CRUD for **offers** (create/update/deactivate; date-window validation `starts_on <= ends_on`) | `API-6` | S |
 | 1.4 | Admin CRUD for **transport providers** (name/phone/area/type/order/active), normalising phone via `normalize_ke_phone` | `API-6` | S |
 | 1.5 | Admin **site settings** endpoints: `GET /admin/settings` (all keys) + `PUT /admin/settings/{key}` with a whitelist and social-URL validation | `API-6`, §3.7 | S |
-| 1.6 | Add `sort_order` and `image_url` where the UI needs ordering/art (equipment, packages, transport) + one Alembic migration | `API-8` | S |
+| 1.6 | ✅ Add `sort_order` and `image_url` where the UI needs ordering/art (equipment, packages, transport) + one Alembic migration | `API-8` | S |
 | 1.7 | Audit log for admin mutations (price, inventory, package, offer, settings) — who/when/before/after | `DB-6` | M |
 | 1.8 | Tests for every new route, including permission (401 without cookie) and validation failures | `TEST-2` | M |
 

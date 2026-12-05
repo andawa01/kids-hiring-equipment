@@ -5169,6 +5169,13 @@
             "title": "Is Active",
             "default": true
           },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first; ties fall back to name",
+            "default": 0
+          },
           "total_units": {
             "type": "integer",
             "minimum": 0.0,
@@ -5231,6 +5238,13 @@
             "type": "boolean",
             "title": "Is Active",
             "default": true
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first; ties fall back to name",
+            "default": 0
           },
           "id": {
             "type": "integer",
@@ -5352,6 +5366,18 @@
               }
             ],
             "title": "Is Active"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
           },
           "total_units": {
             "anyOf": [
@@ -6047,6 +6073,13 @@
             "title": "Is Active",
             "default": true
           },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first within an age group",
+            "default": 0
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/PackageItemIn"
@@ -6145,6 +6178,13 @@
             "type": "boolean",
             "title": "Is Active",
             "default": true
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first within an age group",
+            "default": 0
           },
           "id": {
             "type": "integer",
@@ -6246,6 +6286,18 @@
               }
             ],
             "title": "Is Active"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
           },
           "items": {
             "anyOf": [
@@ -7089,6 +7141,13 @@
             "type": "boolean",
             "title": "Is Active",
             "default": true
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first",
+            "default": 0
           }
         },
         "type": "object",
@@ -7134,6 +7193,13 @@
             "type": "boolean",
             "title": "Is Active",
             "default": true
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first",
+            "default": 0
           },
           "id": {
             "type": "integer",
@@ -7215,6 +7281,18 @@
               }
             ],
             "title": "Is Active"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
           }
         },
         "type": "object",
