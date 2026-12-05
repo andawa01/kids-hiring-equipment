@@ -1584,6 +1584,72 @@
         }
       }
     },
+    "/api/v1/admin/offers/stats": {
+      "get": {
+        "tags": [
+          "admin: offers"
+        ],
+        "summary": "How often each offer was redeemed and how much it gave away",
+        "description": "One row per offer, including offers nobody used yet. Cancelled, rejected and expired\nrequests do not count as redemptions; an offer deleted since is dropped from the report.",
+        "operationId": "stats_api_v1_admin_offers_stats_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "rows per page (max 200)",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "rows per page (max 200)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "rows to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "rows to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_OfferRedemptionOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/offers/{offer_id}": {
       "get": {
         "tags": [
@@ -4461,6 +4527,17 @@
             ],
             "title": "Booking Offer Title"
           },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          },
           "tax_amount": {
             "type": "number",
             "title": "Tax Amount"
@@ -4564,6 +4641,7 @@
           "subtotal",
           "discount_total",
           "booking_offer_title",
+          "promo_code",
           "tax_amount",
           "total_amount",
           "amount_paid",
@@ -4602,6 +4680,19 @@
             "type": "string",
             "format": "date",
             "title": "End Date"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code",
+            "description": "optional promo code; replaces automatic offers"
           },
           "customer": {
             "$ref": "#/components/schemas/CustomerIn"
@@ -4929,6 +5020,17 @@
             ],
             "title": "Booking Offer Title"
           },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          },
           "tax_amount": {
             "type": "number",
             "title": "Tax Amount"
@@ -4974,6 +5076,7 @@
           "subtotal",
           "discount_total",
           "booking_offer_title",
+          "promo_code",
           "tax_amount",
           "total_amount",
           "amount_paid",
@@ -5792,6 +5895,19 @@
             "minLength": 1,
             "title": "Title"
           },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "promo code; an offer with a code applies only when the customer enters it"
+          },
           "description": {
             "type": "string",
             "maxLength": 2000,
@@ -5909,6 +6025,98 @@
         ],
         "title": "OfferCreate"
       },
+      "OfferRedemptionOut": {
+        "properties": {
+          "offer_id": {
+            "type": "integer",
+            "title": "Offer Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "discount_type": {
+            "$ref": "#/components/schemas/DiscountType"
+          },
+          "discount_value": {
+            "type": "number",
+            "title": "Discount Value"
+          },
+          "bookings": {
+            "type": "integer",
+            "title": "Bookings",
+            "description": "live bookings that received this offer"
+          },
+          "lines": {
+            "type": "integer",
+            "title": "Lines",
+            "description": "booking lines it discounted (0 for whole-booking offers)"
+          },
+          "total_discount": {
+            "type": "number",
+            "title": "Total Discount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "offer_id",
+          "title",
+          "is_active",
+          "discount_type",
+          "discount_value",
+          "bookings",
+          "lines",
+          "total_discount"
+        ],
+        "title": "OfferRedemptionOut"
+      },
+      "Page_OfferRedemptionOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OfferRedemptionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "how many rows match in total, ignoring limit/offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[OfferRedemptionOut]"
+      },
       "OfferOut": {
         "properties": {
           "title": {
@@ -5916,6 +6124,19 @@
             "maxLength": 160,
             "minLength": 1,
             "title": "Title"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "promo code; an offer with a code applies only when the customer enters it"
           },
           "description": {
             "type": "string",
@@ -6046,6 +6267,18 @@
               }
             ],
             "title": "Title"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
           },
           "description": {
             "anyOf": [
@@ -7068,6 +7301,17 @@
             ],
             "title": "Booking Offer Title"
           },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          },
           "discount_total": {
             "type": "number",
             "title": "Discount Total"
@@ -7120,6 +7364,19 @@
             "type": "string",
             "format": "date",
             "title": "End Date"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code",
+            "description": "optional promo code; replaces automatic offers"
           }
         },
         "type": "object",

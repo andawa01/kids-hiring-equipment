@@ -79,12 +79,12 @@ lower stock below a live hold; no sequence of retries, refreshes or approvals ca
 
 | # | Task | Refs | Effort |
 |---|---|---|---|
-| 4.1 | Discount evaluation: `percent`/`fixed`, date window, optional scope (category/equipment/package), min spend, cap | `BOOK-10` | M |
-| 4.2 | Persist applied discount on the booking (`discounts` table or snapshot columns) + expose original/discount/total | `BOOK-10` | M |
-| 4.3 | Quote endpoint (`POST /bookings/quote`) so the UI can show the total before ordering | §3.6 | S |
-| 4.4 | Promo **code** entry (optional; only if the client wants codes rather than automatic offers) | — | M |
-| 4.5 | Admin view: which offers were redeemed how many times | — | S |
-| 4.6 | Tests: stacking policy, expiry boundaries, zero/oversized discounts, snapshot immutability after an offer is edited | `TEST-2` | M |
+| 4.1 | ✅ Discount evaluation: `percent`/`fixed`, date window, optional scope (category/equipment/package), min spend, cap | `BOOK-10` | M |
+| 4.2 | ✅ Persist applied discount on the booking (`discounts` table or snapshot columns) + expose original/discount/total | `BOOK-10` | M |
+| 4.3 | ✅ Quote endpoint (`POST /bookings/quote`) so the UI can show the total before ordering | §3.6 | S |
+| 4.4 | ✅ Promo **code** entry: a code lives on an offer, stays out of automatic pricing, and is checked on quote and booking (one code at a time, case-insensitive) | — | M |
+| 4.5 | ✅ Admin view: which offers were redeemed how many times (`GET /admin/offers/stats`) | — | S |
+| 4.6 | ✅ Tests: stacking policy, expiry boundaries, zero/oversized discounts, snapshot immutability after an offer is edited | `TEST-2` | M |
 
 **Acceptance:** an active 10% offer changes the booking total, the receipt keeps the old total after the
 offer is edited, and the UI can show "was KES 9,000 → now KES 8,100".

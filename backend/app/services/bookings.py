@@ -131,7 +131,7 @@ def create_booking(db: Session, data: BookingCreate, idempotency_key: str | None
             return earlier, True
 
     validate_dates(db, data.start_date, data.end_date)
-    quote = build_quote(db, data.items, data.start_date, data.end_date)
+    quote = build_quote(db, data.items, data.start_date, data.end_date, promo_code=data.promo_code)
 
     # Locks the stock rows, then checks every day of the period. Raises if not enough stock.
     ensure_available(db, quote.demand(), data.start_date, data.end_date)
@@ -158,7 +158,9 @@ def create_booking(db: Session, data: BookingCreate, idempotency_key: str | None
             subtotal=quote.subtotal,
             discount_total=quote.discount_total,
             booking_discount=quote.booking_discount,
+            booking_offer_id=quote.booking_offer_id,
             booking_offer_title=quote.booking_offer_title,
+            promo_code=quote.promo_code,
             tax_amount=quote.tax,
             total_amount=quote.total,
         )
@@ -174,6 +176,7 @@ def create_booking(db: Session, data: BookingCreate, idempotency_key: str | None
                     line_subtotal=line.line_subtotal,
                     discount=line.discount,
                     line_total=line.line_total,
+                    offer_id=line.offer_id,
                     offer_title=line.offer_title,
                     contents=line.contents,
                 )

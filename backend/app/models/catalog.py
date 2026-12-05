@@ -150,6 +150,8 @@ class Offer(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(160))
+    # An offer with a code is NOT applied automatically: the customer must enter the code (BOOK-10).
+    code: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True)
     description: Mapped[str] = mapped_column(Text, default="")
     discount_type: Mapped[DiscountType] = mapped_column(enum_col(DiscountType))
     discount_value: Mapped[Decimal] = mapped_column(Numeric(10, 2))

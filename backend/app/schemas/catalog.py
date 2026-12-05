@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.catalog import AgeCategory, DiscountType, OfferScope
 from app.schemas.common import Money, ORMModel
@@ -120,8 +120,23 @@ class PackageOut(PackageBase, ORMModel):
 
 
 # ---------- Offers ----------
+PROMO_CODE_PATTERN = r"^[A-Z0-9_-]{3,32}$"
+
+
+def normalize_promo_code(value: str | None) -> str | None:
+    """Codes are compared and stored upper-case without surrounding spaces."""
+    if value is None:
+        return None
+    return value.strip().upper() or None
+
+
 class OfferBase(BaseModel):
     title: str = Field(min_length=1, max_length=160)
+    code: str | None = Field(
+        default=None,
+        pattern=PROMO_CODE_PATTERN,
+        description="promo code; an offer with a code applies only when the customer enters it",
+    )
     description: str = Field(default="", max_length=2000)
     discount_type: DiscountType
     discount_value: Money = Field(gt=0)
@@ -133,6 +148,11 @@ class OfferBase(BaseModel):
     starts_on: date | None = None
     ends_on: date | None = None
     is_active: bool = True
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def _normalise_code(cls, value):
+        return normalize_promo_code(value)
 
     @model_validator(mode="after")
     def _check(self):
@@ -155,6 +175,7 @@ class OfferCreate(OfferBase):
 
 class OfferUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=160)
+    code: str | None = Field(default=None, pattern=PROMO_CODE_PATTERN)
     description: str | None = None
     discount_type: DiscountType | None = None
     discount_value: Money | None = Field(default=None, gt=0)
@@ -167,9 +188,26 @@ class OfferUpdate(BaseModel):
     ends_on: date | None = None
     is_active: bool | None = None
 
+    @field_validator("code", mode="before")
+    @classmethod
+    def _normalise_code(cls, value):
+        return normalize_promo_code(value)
+
 
 class OfferOut(OfferBase, ORMModel):
     id: int
+
+
+class OfferRedemptionOut(BaseModel):
+    offer_id: int
+    title: str
+    code: str | None = None
+    is_active: bool
+    discount_type: DiscountType
+    discount_value: Money
+    bookings: int = Field(description="live bookings that received this offer")
+    lines: int = Field(description="booking lines it discounted (0 for whole-booking offers)")
+    total_discount: Money
 
 
 class InventoryUpdate(BaseModel):

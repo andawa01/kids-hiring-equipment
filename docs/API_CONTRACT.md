@@ -26,7 +26,8 @@ Interactive docs at `/docs` (switched off in production, or enable with `DOCS_EN
 ```bash
 # 1. price it (nothing is reserved)
 curl -X POST $API/bookings/quote -H 'Content-Type: application/json' -d '{
-  "items":[{"equipment_id":1,"quantity":2}],"start_date":"2026-12-20","end_date":"2026-12-22"}'
+  "items":[{"equipment_id":1,"quantity":2}],"start_date":"2026-12-20","end_date":"2026-12-22",
+  "promo_code":"PARTY20"}'   # promo_code is optional
 
 # 2. request it. Send an Idempotency-Key so a retry can never create a second booking
 curl -X POST $API/bookings -H 'Content-Type: application/json' -H 'Idempotency-Key: 6f1c2c1e-...' -d '{
@@ -41,6 +42,24 @@ curl -X POST $API/bookings/reschedule -d '{"reference":"...","phone":"...","star
 curl -X POST $API/bookings/cancel     -d '{"reference":"...","phone":"...","reason":"..."}' -H 'Content-Type: application/json'
 curl -X POST $API/bookings/pay/mpesa  -d '{"reference":"...","phone":"..."}' -H 'Content-Type: application/json'                         # needs M-Pesa configured
 ```
+
+## Offers
+Offers are applied automatically by `POST /bookings/quote` and `POST /bookings`: the best matching
+line offer (equipment or package) wins, then the best whole-booking offer discounts what is left.
+`starts_on`/`ends_on` are inclusive, `min_subtotal` and `max_discount` are honoured, and a fixed
+discount never exceeds the amount it discounts. The applied titles, amounts and offer ids are copied
+onto the booking and its lines, so editing an offer never changes a booking that already exists.
+`GET /admin/offers/stats` reports, per offer, how many live bookings used it and how much it gave
+away (cancelled, rejected and expired requests are not counted).
+
+**Promo codes.** An offer may carry a `code` (3–32 characters, `A-Z`, `0-9`, `_`, `-`; stored and
+compared upper-case). A coded offer is *not* applied automatically and is not listed by
+`GET /offers`; the customer sends `promo_code` on `POST /bookings/quote` or `POST /bookings`. An
+entered code is the **only** offer evaluated for that quote — automatic offers are ignored rather
+than stacked. The used code is echoed as `promo_code` and saved on the booking. Errors are `422`:
+`invalid_promo_code` (unknown or switched off), `promo_not_running` (outside its dates),
+`promo_not_applicable` (targets items that are not in the booking) and `promo_minimum_not_met`
+(the booking does not reach the offer's `min_subtotal`).
 
 ## Availability & calendar
 Dates are **inclusive**, and every calendar request is capped at `AVAILABILITY_MAX_DAYS` (366 by default; see `CONFIGURATION.md`).
@@ -60,7 +79,7 @@ curl "$API/packages/4/availability?start=2026-12-20&end=2027-01-19"
 A switched-off item is treated as not found by these endpoints, and makes every package that contains it report `0`.
 
 ## Frequently met error codes
-`not_available` (409, with `shortages`) · `closed_date`, `too_soon`, `too_far_ahead`, `past_date` (422) · `hold_expired` (409) · `cancellation_closed`, `reschedule_closed` (409) · `length_mismatch` (422) · `idempotency_mismatch` (422) · `idempotency_in_progress` (409) · `stock_below_holds` (409) · `duplicate_payment` (409) · `overpayment` (422) · `weak_password` (422) · `invalid_credentials`, `otp_required`, `invalid_otp` (401) · `csrf_failed` (403) · `rate_limited` (429) · `validation_error` (422).
+`not_available` (409, with `shortages`) · `closed_date`, `too_soon`, `too_far_ahead`, `past_date` (422) · `hold_expired` (409) · `cancellation_closed`, `reschedule_closed` (409) · `length_mismatch` (422) · `idempotency_mismatch` (422) · `idempotency_in_progress` (409) · `stock_below_holds` (409) · `duplicate_payment` (409) · `overpayment` (422) · `weak_password` (422) · `invalid_credentials`, `otp_required`, `invalid_otp` (401) · `csrf_failed` (403) · `rate_limited` (429) · `validation_error` (422) · `invalid_promo_code`, `promo_not_running`, `promo_not_applicable`, `promo_minimum_not_met` (422) · `duplicate_promo_code` (409).
 
 ## Versioning policy
 Backwards-compatible additions (new fields, endpoints, error codes) are made within `/api/v1`. Breaking changes ship as `/api/v2`, with `/api/v1` kept for at least 6 months and marked `Deprecation`. Clients must ignore unknown fields.

@@ -80,7 +80,7 @@ def _guest(request: Request, phone: str, fn):
 # ------------------------------------------------------------------ public
 @router.post("/quote", response_model=QuoteOut, summary="Price preview with offers and tax applied. Reserves nothing.")
 def quote(data: QuoteRequest, db: DbDep):
-    q = build_quote(db, data.items, data.start_date, data.end_date)
+    q = build_quote(db, data.items, data.start_date, data.end_date, promo_code=data.promo_code)
     return {
         "rental_days": q.rental_days,
         "currency": q.currency,
@@ -89,6 +89,7 @@ def quote(data: QuoteRequest, db: DbDep):
         "line_discounts": q.line_discounts,
         "booking_discount": q.booking_discount,
         "booking_offer_title": q.booking_offer_title,
+        "promo_code": q.promo_code,
         "discount_total": q.discount_total,
         "tax_percent": float(q.tax_percent),
         "tax": q.tax,
