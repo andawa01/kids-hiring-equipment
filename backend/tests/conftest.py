@@ -58,6 +58,13 @@ BASE = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="session", autouse=True)
+def require_postgres():
+    """CI sets REQUIRE_POSTGRES=1 so the PostgreSQL-only tests can never be skipped silently."""
+    if os.environ.get("REQUIRE_POSTGRES") == "1" and not IS_POSTGRES:
+        pytest.exit("REQUIRE_POSTGRES=1 but the test database is not PostgreSQL", returncode=1)
+
+
+@pytest.fixture(scope="session", autouse=True)
 def migrated_db():
     cfg = Config(str(BASE / "alembic.ini"))
     cfg.set_main_option("script_location", str(BASE / "alembic"))

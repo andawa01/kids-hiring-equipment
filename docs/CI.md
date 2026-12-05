@@ -102,7 +102,7 @@ the branch.
 | `lint` | `ruff check .` | Catches unused imports, import order, real bugs (bugbear), pyupgrade |
 | `types` | `mypy` (`backend/mypy.ini`, `files = app`) | Catches wrong types, missing attributes and `None` handling that tests don't exercise. Not `--strict` yet; tighten over time |
 | `audit` | `pip-audit -r requirements.txt` | Fails the build when a runtime dependency has a known vulnerability |
-| `test` | `alembic upgrade head` → `alembic check` → `pytest --cov=app --cov-fail-under=85` | Runs the real schema via migrations, fails on model/migration drift, runs the suite against PostgreSQL 16, and enforces a coverage floor |
+| `test` | `alembic upgrade head` → `alembic check` → `pytest --cov=app --cov-fail-under=85` | Runs the real schema via migrations, fails on model/migration drift, runs the suite against PostgreSQL 16, and enforces a coverage floor. `REQUIRE_POSTGRES=1` makes the job **fail** instead of silently skipping the PostgreSQL-only concurrency/constraint tests |
 | `gitleaks` | `gitleaks/gitleaks-action@v2` over the full history | Blocks commits that contain credentials/tokens |
 
 The coverage floor is **85%** (current baseline is ~89%). Raise it over time as
@@ -126,7 +126,10 @@ cd backend
 # TEST_DATABASE_URL in backend/.env.
 docker compose -f ../docker-compose.yml up -d db
 .venv/bin/alembic upgrade head
-.venv/bin/pytest --cov=app --cov-report=term-missing --cov-fail-under=85
+REQUIRE_POSTGRES=1 .venv/bin/pytest --cov=app --cov-report=term-missing --cov-fail-under=85
+
+# No PostgreSQL? Use the bundled throw-away server instead:
+# PARTYPLAY_TEST_PGSERVER=1 REQUIRE_POSTGRES=1 .venv/bin/pytest
 
 # Secret scan (scans tracked git history; untracked backend/.env is ignored)
 gitleaks git . --no-banner --redact -v
