@@ -172,5 +172,16 @@ class OfferOut(OfferBase, ORMModel):
     id: int
 
 
+class OfferRedemptionOut(BaseModel):
+    offer_id: int
+    title: str
+    is_active: bool
+    discount_type: DiscountType
+    discount_value: Money
+    bookings: int = Field(description="live bookings that received this offer")
+    lines: int = Field(description="booking lines it discounted (0 for whole-booking offers)")
+    total_discount: Money
+
+
 class InventoryUpdate(BaseModel):
     total_units: int = Field(ge=0)

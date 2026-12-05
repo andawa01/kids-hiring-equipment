@@ -42,6 +42,15 @@ curl -X POST $API/bookings/cancel     -d '{"reference":"...","phone":"...","reas
 curl -X POST $API/bookings/pay/mpesa  -d '{"reference":"...","phone":"..."}' -H 'Content-Type: application/json'                         # needs M-Pesa configured
 ```
 
+## Offers
+Offers are applied automatically by `POST /bookings/quote` and `POST /bookings`: the best matching
+line offer (equipment or package) wins, then the best whole-booking offer discounts what is left.
+`starts_on`/`ends_on` are inclusive, `min_subtotal` and `max_discount` are honoured, and a fixed
+discount never exceeds the amount it discounts. The applied titles, amounts and offer ids are copied
+onto the booking and its lines, so editing an offer never changes a booking that already exists.
+`GET /admin/offers/stats` reports, per offer, how many live bookings used it and how much it gave
+away (cancelled, rejected and expired requests are not counted).
+
 ## Availability & calendar
 Dates are **inclusive**, and every calendar request is capped at `AVAILABILITY_MAX_DAYS` (366 by default; see `CONFIGURATION.md`).
 ```bash

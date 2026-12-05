@@ -158,6 +158,7 @@ def create_booking(db: Session, data: BookingCreate, idempotency_key: str | None
             subtotal=quote.subtotal,
             discount_total=quote.discount_total,
             booking_discount=quote.booking_discount,
+            booking_offer_id=quote.booking_offer_id,
             booking_offer_title=quote.booking_offer_title,
             tax_amount=quote.tax,
             total_amount=quote.total,
@@ -174,6 +175,7 @@ def create_booking(db: Session, data: BookingCreate, idempotency_key: str | None
                     line_subtotal=line.line_subtotal,
                     discount=line.discount,
                     line_total=line.line_total,
+                    offer_id=line.offer_id,
                     offer_title=line.offer_title,
                     contents=line.contents,
                 )

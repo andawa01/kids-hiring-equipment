@@ -42,6 +42,7 @@ class QuoteLine:
     unit_price: Decimal
     line_subtotal: Decimal
     discount: Decimal = Decimal("0.00")
+    offer_id: int | None = None
     offer_title: str | None = None
     contents: list = field(default_factory=list)
 
@@ -58,6 +59,7 @@ class Quote:
     line_discounts: Decimal
     booking_discount: Decimal
     booking_offer_title: str | None
+    booking_offer_id: int | None = None
     tax_percent: Decimal = Decimal("0")
     currency: str = "KES"
 
@@ -161,6 +163,7 @@ def build_quote(db: Session, items: list, start: date, end: date, on: date | Non
             if d > best:
                 best, best_offer = d, o
         line.discount, line.offer_title = best, (best_offer.title if best_offer else None)
+        line.offer_id = best_offer.id if best_offer else None
         lines.append(line)
 
     subtotal = money(sum((line.line_subtotal for line in lines), Decimal("0")))
@@ -180,6 +183,7 @@ def build_quote(db: Session, items: list, start: date, end: date, on: date | Non
         line_discounts,
         booking_discount,
         booking_offer.title if booking_offer else None,
+        booking_offer.id if booking_offer else None,
         tax_percent=Decimal(str(site_settings.get_float(db, "tax_percent", settings.tax_percent))),
         currency=settings.currency,
     )

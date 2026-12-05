@@ -285,6 +285,132 @@ def test_offer_caps_thresholds_tax_and_currency(client, admin_headers):
     assert bad.status_code == 422 and bad.json()["code"] == "invalid_offer"
 
 
+def test_only_the_best_matching_offer_applies_then_the_booking_offer(client, admin_headers):
+    eq = make_equipment(client, admin_headers, price=1000, units=9)  # 2 x 3 days x 1000 = 6000
+
+    def offer(**body):
+        return client.post(f"{API}/admin/offers", headers=admin_headers, json=body).json()
+
+    offer(title="10% off", discount_type="percent", discount_value=10, applies_to="equipment", equipment_id=eq["id"])
+    best = offer(title="1000 off", discount_type="fixed", discount_value=1000, applies_to="equipment", equipment_id=eq["id"])  # noqa: E501
+    five = offer(title="5% all", discount_type="percent", discount_value=5, applies_to="all")
+    offer(title="200 all", discount_type="fixed", discount_value=200, applies_to="all")
+    q = client.post(
+        f"{API}/bookings/quote", json={"items": ITEMS(eq, 2), "start_date": future(10), "end_date": future(12)}
+    ).json()
+    assert q["line_discounts"] == 1000 and q["booking_discount"] == 250  # best line offer, then (6000-1000) x 5%
+    assert q["total"] == 4750 and q["lines"][0]["offer_title"] == "1000 off"
+    assert q["booking_offer_title"] == "5% all"
+    ref = client.post(f"{API}/bookings", json=booking_payload(ITEMS(eq, 2))).json()
+    assert ref["discount_total"] == 1250 and ref["total_amount"] == 4750
+    with SessionLocal() as db:
+        saved = db.query(Booking).filter_by(reference=ref["reference"]).one()
+        assert saved.booking_offer_id == five["id"]  # 250 beats the fixed 200 whole-booking offer
+        assert saved.items[0].offer_id == best["id"] and saved.items[0].discount == 1000
+
+
+def test_offer_windows_include_the_first_and_last_day(client, admin_headers):
+    eq = make_equipment(client, admin_headers, price=1000, units=9)
+    today = today_local()
+
+    def quote():
+        return client.post(
+            f"{API}/bookings/quote", json={"items": ITEMS(eq, 1), "start_date": future(10), "end_date": future(12)}
+        ).json()  # noqa: E731
+
+    def offer(**body):
+        return client.post(f"{API}/admin/offers", headers=admin_headers, json=body)
+
+    assert offer(
+        title="today only", discount_type="fixed", discount_value=500, applies_to="all",
+        starts_on=today.isoformat(), ends_on=today.isoformat(),
+    ).status_code == 201
+    assert quote()["booking_discount"] == 500
+    assert offer(
+        title="starts tomorrow", discount_type="fixed", discount_value=900, applies_to="all",
+        starts_on=(today + timedelta(days=1)).isoformat(),
+    ).status_code == 201
+    assert offer(
+        title="ended yesterday", discount_type="fixed", discount_value=900, applies_to="all",
+        ends_on=(today - timedelta(days=1)).isoformat(),
+    ).status_code == 201
+    q = quote()
+    assert q["booking_discount"] == 500 and q["booking_offer_title"] == "today only"
+    assert client.get(f"{API}/offers").json()["total"] == 1  # only today's offer is running
+
+
+def test_discounts_are_clamped_and_never_make_a_total_negative(client, admin_headers):
+    eq = make_equipment(client, admin_headers, price=1000, units=9)  # 1 x 2 days x 1000 = 2000
+
+    def quote():
+        return client.post(
+            f"{API}/bookings/quote", json={"items": ITEMS(eq, 1), "start_date": future(10), "end_date": future(11)}
+        ).json()  # noqa: E731
+
+    def offer(**body):
+        return client.post(f"{API}/admin/offers", headers=admin_headers, json=body).json()
+
+    spend_gate = offer(
+        title="only above 5000", discount_type="fixed", discount_value=300, min_subtotal=5000, applies_to="all"
+    )
+    huge = offer(title="everything off", discount_type="fixed", discount_value=99999, applies_to="all")
+    q = quote()
+    assert q["booking_discount"] == 2000 and q["total"] == 0 and q["tax"] == 0  # clamped to the subtotal
+    assert q["booking_offer_title"] == "everything off"  # the unmet minimum is not recorded as a redemption
+    ref = client.post(f"{API}/bookings", json=booking_payload(ITEMS(eq, 1), start=10, end=11)).json()
+    assert ref["total_amount"] == 0 and ref["discount_total"] == 2000
+    stats = {s["offer_id"]: s for s in client.get(f"{API}/admin/offers/stats", headers=admin_headers).json()["items"]}
+    assert stats[huge["id"]]["bookings"] == 1 and stats[huge["id"]]["total_discount"] == 2000
+    assert stats[spend_gate["id"]]["bookings"] == 0 and stats[spend_gate["id"]]["total_discount"] == 0
+
+
+def test_editing_an_offer_leaves_existing_bookings_frozen(client, admin_headers):
+    eq = make_equipment(client, admin_headers, price=1000, units=9)
+    deal = client.post(
+        f"{API}/admin/offers",
+        headers=admin_headers,
+        json={"title": "Twenty", "discount_type": "percent", "discount_value": 20, "applies_to": "all"},
+    ).json()
+    ref = client.post(f"{API}/bookings", json=booking_payload(ITEMS(eq, 2))).json()  # 6000 - 20% = 4800
+    assert ref["total_amount"] == 4800 and ref["booking_offer_title"] == "Twenty"
+    assert client.patch(
+        f"{API}/admin/offers/{deal['id']}", headers=admin_headers, json={"title": "Fifty", "discount_value": 50}
+    ).status_code == 200
+    bid = booking_id(client, admin_headers, ref["reference"])
+    detail = client.get(f"{API}/admin/bookings/{bid}", headers=admin_headers).json()
+    assert detail["total_amount"] == 4800 and detail["discount_total"] == 1200
+    assert detail["booking_offer_title"] == "Twenty"  # the agreed snapshot, not the edited offer
+    q = client.post(
+        f"{API}/bookings/quote", json={"items": ITEMS(eq, 2), "start_date": future(10), "end_date": future(12)}
+    ).json()
+    assert q["booking_discount"] == 3000 and q["booking_offer_title"] == "Fifty"  # new quotes use the new value
+    stats = client.get(f"{API}/admin/offers/stats", headers=admin_headers).json()["items"]
+    assert stats[0]["title"] == "Fifty" and stats[0]["bookings"] == 1 and stats[0]["total_discount"] == 1200
+
+
+def test_offer_stats_count_only_live_bookings(client, admin_headers):
+    eq = make_equipment(client, admin_headers, price=1000, units=9)
+
+    def offer(**body):
+        return client.post(f"{API}/admin/offers", headers=admin_headers, json=body)
+
+    assert offer(title="Line 10%", discount_type="percent", discount_value=10, applies_to="equipment", equipment_id=eq["id"]).status_code == 201  # noqa: E501
+    assert offer(title="500 off", discount_type="fixed", discount_value=500, applies_to="all").status_code == 201
+    assert offer(title="Nobody yet", discount_type="fixed", discount_value=5, applies_to="all", starts_on=future(30)).status_code == 201  # noqa: E501
+    for phone in ("0700000101", "0700000102"):
+        assert book(client, eq["id"], 2, phone=phone).status_code == 201
+    cancelled = book(client, eq["id"], 2, phone="0700000103").json()["reference"]
+    cancel = client.post(f"{API}/bookings/cancel", json={"reference": cancelled, "phone": "0700000103"})
+    assert cancel.status_code == 200
+
+    stats = {s["title"]: s for s in client.get(f"{API}/admin/offers/stats", headers=admin_headers).json()["items"]}
+    assert stats["Line 10%"]["bookings"] == 2 and stats["Line 10%"]["lines"] == 2
+    assert stats["Line 10%"]["total_discount"] == 1200  # 10% of 6000 on each of the 2 live bookings
+    assert stats["500 off"]["bookings"] == 2 and stats["500 off"]["lines"] == 0
+    assert stats["500 off"]["total_discount"] == 1000
+    assert stats["Nobody yet"]["bookings"] == 0 and stats["Nobody yet"]["total_discount"] == 0
+
+
 # ------------------------------------------------------------------ BOOK-9 / DB-9 jobs
 def test_finished_bookings_are_completed_automatically(client, admin_headers):
     eq = make_equipment(client, admin_headers, units=2)
