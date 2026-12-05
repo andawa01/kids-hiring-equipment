@@ -411,6 +411,101 @@ def test_offer_stats_count_only_live_bookings(client, admin_headers):
     assert stats["Nobody yet"]["bookings"] == 0 and stats["Nobody yet"]["total_discount"] == 0
 
 
+def test_promo_code_applies_only_when_entered(client, admin_headers):
+    eq = make_equipment(client, admin_headers, price=1000, units=5)
+    created = client.post(
+        f"{API}/admin/offers",
+        headers=admin_headers,
+        json={
+            "title": "Party promo",
+            "code": " party20 ",
+            "discount_type": "percent",
+            "discount_value": 20,
+            "applies_to": "all",
+        },
+    )
+    assert created.status_code == 201 and created.json()["code"] == "PARTY20"
+
+    def quote(**body):
+        return client.post(
+            f"{API}/bookings/quote",
+            json={"items": ITEMS(eq, 2), "start_date": future(10), "end_date": future(12), **body},
+        )
+
+    plain = quote().json()
+    assert plain["subtotal"] == 6000 and plain["total"] == 6000 and plain["promo_code"] is None
+    assert client.get(f"{API}/offers").json()["total"] == 0  # a coded offer is not advertised automatically
+    priced = quote(promo_code="party20").json()
+    assert priced["booking_discount"] == 1200 and priced["total"] == 4800
+    assert priced["promo_code"] == "PARTY20" and priced["booking_offer_title"] == "Party promo"
+    booked = client.post(f"{API}/bookings", json=booking_payload(ITEMS(eq, 2), promo_code="Party20")).json()
+    assert booked["promo_code"] == "PARTY20" and booked["discount_total"] == 1200 and booked["total_amount"] == 4800
+    stats = client.get(f"{API}/admin/offers/stats", headers=admin_headers).json()["items"]
+    assert stats[0]["code"] == "PARTY20" and stats[0]["bookings"] == 1 and stats[0]["total_discount"] == 1200
+
+
+def test_promo_codes_are_validated_and_override_automatic_offers(client, admin_headers):
+    eq = make_equipment(client, admin_headers, price=1000, units=5)
+    other = make_equipment(client, admin_headers, "Other castle", price=500, units=5)
+
+    def offer(**body):
+        return client.post(f"{API}/admin/offers", headers=admin_headers, json=body)
+
+    def quote(**body):
+        return client.post(
+            f"{API}/bookings/quote",
+            json={"items": ITEMS(eq, 2), "start_date": future(10), "end_date": future(12), **body},
+        )
+
+    assert offer(title="automatic 10%", discount_type="percent", discount_value=10, applies_to="all").status_code == 201
+    assert offer(
+        title="expired", code="OLD5", discount_type="fixed", discount_value=500, applies_to="all",
+        ends_on=(today_local() - timedelta(days=1)).isoformat(),
+    ).status_code == 201
+    assert offer(
+        title="switched off", code="OFF5", discount_type="fixed", discount_value=500, applies_to="all", is_active=False
+    ).status_code == 201
+    assert offer(
+        title="other item", code="ELSE5", discount_type="fixed", discount_value=500,
+        applies_to="equipment", equipment_id=other["id"],
+    ).status_code == 201
+    assert offer(
+        title="big spend", code="BIG50", discount_type="fixed", discount_value=500, applies_to="all", min_subtotal=9000
+    ).status_code == 201
+    takeover = offer(title="takeover", code="TAKE500", discount_type="fixed", discount_value=500, applies_to="all")
+    assert takeover.status_code == 201
+
+    for code, expected in {
+        "NOPE": "invalid_promo_code",
+        "OFF5": "invalid_promo_code",
+        "OLD5": "promo_not_running",
+        "ELSE5": "promo_not_applicable",
+        "BIG50": "promo_minimum_not_met",
+    }.items():
+        response = quote(promo_code=code)
+        assert response.status_code == 422 and response.json()["code"] == expected, code
+    taken = quote(promo_code="TAKE500").json()
+    assert taken["booking_discount"] == 500 and taken["total"] == 5500  # the automatic 10% is not stacked
+    assert client.post(f"{API}/bookings", json=booking_payload(ITEMS(eq, 2), promo_code="NOPE")).status_code == 422
+
+
+def test_promo_codes_are_unique_and_editable(client, admin_headers):
+    base = {"title": "Code offer", "discount_type": "fixed", "discount_value": 100, "applies_to": "all"}
+    first = client.post(f"{API}/admin/offers", headers=admin_headers, json={**base, "code": "SUMMER"})
+    assert first.status_code == 201 and first.json()["code"] == "SUMMER"
+    offer_id = first.json()["id"]
+    duplicate = client.post(f"{API}/admin/offers", headers=admin_headers, json={**base, "code": " summer "})
+    assert duplicate.status_code == 409 and duplicate.json()["code"] == "duplicate_promo_code"
+    for bad in ("xy", "bad code", "has!"):
+        assert client.post(f"{API}/admin/offers", headers=admin_headers, json={**base, "code": bad}).status_code == 422
+    renamed = client.patch(f"{API}/admin/offers/{offer_id}", headers=admin_headers, json={"code": "winter"})
+    assert renamed.json()["code"] == "WINTER"
+    assert client.post(f"{API}/admin/offers", headers=admin_headers, json={**base, "code": "SUMMER"}).status_code == 201
+    cleared = client.patch(f"{API}/admin/offers/{offer_id}", headers=admin_headers, json={"code": None})
+    assert cleared.status_code == 200 and cleared.json()["code"] is None
+    assert client.get(f"{API}/offers").json()["total"] == 1  # without a code it applies automatically again
+
+
 # ------------------------------------------------------------------ BOOK-9 / DB-9 jobs
 def test_finished_bookings_are_completed_automatically(client, admin_headers):
     eq = make_equipment(client, admin_headers, units=2)

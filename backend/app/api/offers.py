@@ -19,6 +19,14 @@ router = APIRouter(prefix="/offers", tags=["offers"])
 admin_router = APIRouter(prefix="/admin/offers", tags=["admin: offers"], dependencies=[Depends(get_current_admin)])
 
 
+def _check_code(db, code, offer_id=None):
+    if code is None:
+        return
+    taken = db.execute(select(Offer).where(Offer.code == code)).scalars().first()
+    if taken is not None and taken.id != offer_id:
+        raise DomainError("Another offer already uses that promo code.", 409, "duplicate_promo_code")
+
+
 def _check_targets(db, equipment_id, package_id):
     if equipment_id is not None and db.get(Equipment, equipment_id) is None:
         raise DomainError("That equipment does not exist.", 422, "unknown_equipment")
@@ -90,6 +98,7 @@ def stats(db: DbDep, page: PageParams = PageDep):
             OfferRedemptionOut(
                 offer_id=offer.id,
                 title=offer.title,
+                code=offer.code,
                 is_active=offer.is_active,
                 discount_type=offer.discount_type,
                 discount_value=offer.discount_value,
@@ -118,6 +127,7 @@ def admin_get(offer_id: int, db: DbDep):
 @admin_router.post("", response_model=OfferOut, status_code=201)
 def create(data: OfferCreate, response: Response, admin: AdminDep, db: DbDep):
     _check_targets(db, data.equipment_id, data.package_id)
+    _check_code(db, data.code)
     offer = Offer(**data.model_dump())
     db.add(offer)
     db.flush()
@@ -143,6 +153,7 @@ def update(offer_id: int, data: OfferUpdate, admin: AdminDep, db: DbDep):
         msg_parts = [e["msg"].replace("Value error, ", "") for e in exc.errors()]
         raise DomainError("; ".join(msg_parts), 422, "invalid_offer") from None
     _check_targets(db, offer.equipment_id, offer.package_id)
+    _check_code(db, offer.code, offer.id)
     audit.add(db, admin, "update", "offer", offer.id, before=before, after=audit.snap(offer))
     db.commit()
     return offer

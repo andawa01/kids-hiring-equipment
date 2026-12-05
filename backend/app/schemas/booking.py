@@ -1,8 +1,9 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from app.models.booking import BookingStatus, Fulfilment, ItemType, PaymentMethod, PaymentStatus
+from app.schemas.catalog import PROMO_CODE_PATTERN, normalize_promo_code
 from app.schemas.common import Money, ORMModel
 
 
@@ -22,6 +23,14 @@ class QuoteRequest(BaseModel):
     items: list[BookingItemIn] = Field(min_length=1, max_length=30)
     start_date: date
     end_date: date
+    promo_code: str | None = Field(
+        default=None, pattern=PROMO_CODE_PATTERN, description="optional promo code; replaces automatic offers"
+    )
+
+    @field_validator("promo_code", mode="before")
+    @classmethod
+    def _normalise_code(cls, value):
+        return normalize_promo_code(value)
 
     @model_validator(mode="after")
     def _dates(self):
@@ -51,6 +60,7 @@ class QuoteOut(BaseModel):
     line_discounts: Money
     booking_discount: Money
     booking_offer_title: str | None = None
+    promo_code: str | None = None
     discount_total: Money
     tax_percent: float
     tax: Money
@@ -174,6 +184,7 @@ class BookingPublicOut(ORMModel):
     subtotal: Money
     discount_total: Money
     booking_offer_title: str | None
+    promo_code: str | None
     tax_amount: Money
     total_amount: Money
     amount_paid: Money

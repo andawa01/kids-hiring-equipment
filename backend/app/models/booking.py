@@ -92,6 +92,7 @@ class Booking(Base):
         ForeignKey("offers.id", ondelete="SET NULL"), nullable=True, index=True
     )
     booking_offer_title: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    promo_code: Mapped[str | None] = mapped_column(String(32), nullable=True)  # the code the customer typed
     tax_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
     total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     reschedule_count: Mapped[int] = mapped_column(default=0, server_default="0")

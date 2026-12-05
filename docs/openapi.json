@@ -4527,6 +4527,17 @@
             ],
             "title": "Booking Offer Title"
           },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          },
           "tax_amount": {
             "type": "number",
             "title": "Tax Amount"
@@ -4630,6 +4641,7 @@
           "subtotal",
           "discount_total",
           "booking_offer_title",
+          "promo_code",
           "tax_amount",
           "total_amount",
           "amount_paid",
@@ -4668,6 +4680,19 @@
             "type": "string",
             "format": "date",
             "title": "End Date"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code",
+            "description": "optional promo code; replaces automatic offers"
           },
           "customer": {
             "$ref": "#/components/schemas/CustomerIn"
@@ -4995,6 +5020,17 @@
             ],
             "title": "Booking Offer Title"
           },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          },
           "tax_amount": {
             "type": "number",
             "title": "Tax Amount"
@@ -5040,6 +5076,7 @@
           "subtotal",
           "discount_total",
           "booking_offer_title",
+          "promo_code",
           "tax_amount",
           "total_amount",
           "amount_paid",
@@ -5858,6 +5895,19 @@
             "minLength": 1,
             "title": "Title"
           },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "promo code; an offer with a code applies only when the customer enters it"
+          },
           "description": {
             "type": "string",
             "maxLength": 2000,
@@ -5985,6 +6035,17 @@
             "type": "string",
             "title": "Title"
           },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
@@ -6063,6 +6124,19 @@
             "maxLength": 160,
             "minLength": 1,
             "title": "Title"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "promo code; an offer with a code applies only when the customer enters it"
           },
           "description": {
             "type": "string",
@@ -6193,6 +6267,18 @@
               }
             ],
             "title": "Title"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
           },
           "description": {
             "anyOf": [
@@ -7215,6 +7301,17 @@
             ],
             "title": "Booking Offer Title"
           },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          },
           "discount_total": {
             "type": "number",
             "title": "Discount Total"
@@ -7267,6 +7364,19 @@
             "type": "string",
             "format": "date",
             "title": "End Date"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9_-]{3,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code",
+            "description": "optional promo code; replaces automatic offers"
           }
         },
         "type": "object",

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -60,6 +60,7 @@ class Quote:
     booking_discount: Decimal
     booking_offer_title: str | None
     booking_offer_id: int | None = None
+    promo_code: str | None = None
     tax_percent: Decimal = Decimal("0")
     currency: str = "KES"
 
@@ -105,13 +106,32 @@ def _discount(offer: Offer, amount: Decimal) -> Decimal:
 
 
 def active_offers(db: Session, on: date | None = None) -> list[Offer]:
+    """Offers that apply automatically: running today and not gated behind a promo code."""
     on = on or today_local()
-    offers = db.execute(select(Offer).where(Offer.is_active.is_(True))).scalars().all()
+    offers = db.execute(select(Offer).where(Offer.is_active.is_(True), Offer.code.is_(None))).scalars().all()
     return [o for o in offers if (o.starts_on is None or o.starts_on <= on) and (o.ends_on is None or on <= o.ends_on)]
 
 
-def build_quote(db: Session, items: list, start: date, end: date, on: date | None = None) -> Quote:
-    """`items` are objects with equipment_id / package_id / quantity (BookingItemIn)."""
+def promo_offer(db: Session, code: str, on: date | None = None) -> Offer:
+    """The offer behind a code the customer typed, or a 422 explaining why it cannot be used."""
+    on = on or today_local()
+    found = db.execute(select(Offer).where(func.upper(Offer.code) == code.strip().upper())).scalars().first()
+    if found is None or not found.is_active:
+        raise DomainError("That promo code is not valid.", 422, "invalid_promo_code")
+    if found.starts_on is not None and on < found.starts_on:
+        raise DomainError(f"That promo code can be used from {found.starts_on.isoformat()}.", 422, "promo_not_running")
+    if found.ends_on is not None and on > found.ends_on:
+        raise DomainError(f"That promo code expired on {found.ends_on.isoformat()}.", 422, "promo_not_running")
+    return found
+
+
+def build_quote(
+    db: Session, items: list, start: date, end: date, on: date | None = None, promo_code: str | None = None
+) -> Quote:
+    """`items` are objects with equipment_id / package_id / quantity (BookingItemIn).
+
+    An entered promo code is the only offer evaluated: it must be valid and must discount something,
+    otherwise the customer gets a 422 instead of a silently unchanged price."""
     days = rental_days(start, end)
     if days > settings.max_rental_days:
         raise DomainError(f"Bookings can be at most {settings.max_rental_days} days long.", 422, "too_long")
@@ -122,7 +142,9 @@ def build_quote(db: Session, items: list, start: date, end: date, on: date | Non
         key = ("equipment", it.equipment_id) if it.equipment_id else ("package", it.package_id)
         wanted[key] = wanted.get(key, 0) + it.quantity
 
-    offers = active_offers(db, on)
+    promo = promo_offer(db, promo_code, on) if promo_code else None
+    offers = [promo] if promo else active_offers(db, on)
+    promo_matched = False
     lines: list[QuoteLine] = []
 
     for (kind, ident), qty in wanted.items():
@@ -134,6 +156,7 @@ def build_quote(db: Session, items: list, start: date, end: date, on: date | Non
             line = QuoteLine(ItemType.EQUIPMENT, eq.id, None, eq.name, qty, unit, money(unit * days * qty))
             scope = OfferScope.EQUIPMENT
             matches = [o for o in offers if o.applies_to == scope and o.equipment_id in (None, eq.id)]
+            promo_matched = promo_matched or (promo is not None and promo in matches)
         else:
             pkg = db.get(Package, ident)
             if pkg is None or not pkg.is_active:
@@ -156,6 +179,7 @@ def build_quote(db: Session, items: list, start: date, end: date, on: date | Non
             )
             scope = OfferScope.PACKAGE
             matches = [o for o in offers if o.applies_to == scope and o.package_id in (None, pkg.id)]
+            promo_matched = promo_matched or (promo is not None and promo in matches)
 
         best, best_offer = Decimal("0.00"), None
         for o in matches:
@@ -175,6 +199,20 @@ def build_quote(db: Session, items: list, start: date, end: date, on: date | Non
         d = _discount(o, remaining)
         if d > booking_discount:
             booking_discount, booking_offer = d, o
+    if promo is not None and promo.applies_to == OfferScope.ALL:
+        promo_matched = True
+
+    if promo is not None:
+        if not promo_matched:
+            raise DomainError(
+                "This promo code does not apply to the items in this booking.", 422, "promo_not_applicable"
+            )
+        if line_discounts + booking_discount == 0:
+            if promo.min_subtotal is not None:
+                raise DomainError(
+                    f"This promo code needs a subtotal of at least {promo.min_subtotal}.", 422, "promo_minimum_not_met"
+                )
+            raise DomainError("This promo code gives no discount on this booking.", 422, "promo_not_applicable")
 
     return Quote(
         days,
@@ -184,6 +222,7 @@ def build_quote(db: Session, items: list, start: date, end: date, on: date | Non
         booking_discount,
         booking_offer.title if booking_offer else None,
         booking_offer.id if booking_offer else None,
+        promo.code if promo else None,
         tax_percent=Decimal(str(site_settings.get_float(db, "tax_percent", settings.tax_percent))),
         currency=settings.currency,
     )
