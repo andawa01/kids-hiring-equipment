@@ -17,8 +17,8 @@ Set as environment variables or in `backend/.env`. `ENVIRONMENT=prod` makes the 
 | `DOCS_ENABLED` | false in prod | `/docs`, `/redoc`, `/openapi.json` |
 | `MAX_BODY_BYTES` | 1000000 | request size limit |
 | `LOGIN_MAX_FAILURES_EMAIL` / `_IP` / `LOGIN_WINDOW_SECONDS` | 5 / 20 / 900 | login throttle |
-| `RATE_LIMIT_BOOKINGS_PER_HOUR` | 30 | per IP, 0 = off |
-| `RATE_LIMIT_LOOKUP_FAILURES` | 10 | wrong reference/phone guesses per IP per 15 min, 0 = off |
+| `RATE_LIMIT_BOOKINGS_PER_HOUR` / `RATE_LIMIT_BOOKINGS_PER_PHONE_PER_HOUR` | 30 / 10 | booking requests per IP and per normalised phone, 0 = off |
+| `RATE_LIMIT_LOOKUP_FAILURES` | 10 | wrong reference/phone guesses per IP **and** per phone per 15 min, 0 = off |
 | `DEFAULT_HOLD_MINUTES` | 120 | how long a pending request holds stock (owner can change in Settings) |
 | `MAX_RENTAL_DAYS` | 14 | longest booking |
 | `MIN_LEAD_HOURS` / `MAX_ADVANCE_DAYS` | 0 / 365 | notice and horizon (Settings can override) |
