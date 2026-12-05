@@ -21,7 +21,9 @@ def list_providers(db: DbDep, page: PageParams = PageDep, kind: TransportKind | 
     stmt = select(TransportProvider).where(TransportProvider.is_active.is_(True))
     if kind:
         stmt = stmt.where(TransportProvider.kind == kind)
-    return paginate(db, stmt.order_by(TransportProvider.kind, TransportProvider.name), page)
+    return paginate(
+        db, stmt.order_by(TransportProvider.sort_order, TransportProvider.kind, TransportProvider.name), page
+    )
 
 
 @admin_router.get("", response_model=Page[TransportOut])
@@ -31,7 +33,7 @@ def admin_list(db: DbDep, page: PageParams = PageDep, kind: TransportKind | None
         stmt = stmt.where(TransportProvider.kind == kind)
     if active is not None:
         stmt = stmt.where(TransportProvider.is_active.is_(active))
-    return paginate(db, stmt.order_by(TransportProvider.name), page)
+    return paginate(db, stmt.order_by(TransportProvider.sort_order, TransportProvider.name), page)
 
 
 @admin_router.get("/{provider_id}", response_model=TransportOut)

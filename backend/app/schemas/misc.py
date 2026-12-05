@@ -82,6 +82,7 @@ class TransportBase(BaseModel):
     phone: str = Field(min_length=7, max_length=32)
     areas_served: str = Field(default="", max_length=1000)
     is_active: bool = True
+    sort_order: int = Field(default=0, ge=0, description="lower numbers appear first")
 
 
 class TransportCreate(TransportBase):
@@ -94,6 +95,7 @@ class TransportUpdate(BaseModel):
     phone: str | None = Field(default=None, min_length=7, max_length=32)
     areas_served: str | None = Field(default=None, max_length=1000)
     is_active: bool | None = None
+    sort_order: int | None = Field(default=None, ge=0)
 
 
 class TransportOut(TransportBase, ORMModel):

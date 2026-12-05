@@ -7,7 +7,7 @@
 | 3 | Editable price on each item | `PATCH /admin/equipment/{id}` (`price_per_day`), audited; existing bookings keep their price |
 | 4 | Chat with customers | `GET /settings` returns `whatsapp_link` (WhatsApp chat button at launch) |
 | 5 | Order button, no double orders | `POST /bookings`: locked stock check, idempotent, proven by concurrency tests |
-| 6 | Advance booking with calendar | `GET /equipment/{id}/availability` (day by day), `GET /closed-dates` |
+| 6 | Advance booking with calendar | `GET /equipment/{id}/availability` (day by day), `GET /equipment/availability` (many items in one request), `GET /packages/{id}/availability`, `GET /closed-dates` |
 | 7 | Social media links | `GET /settings` (Instagram, Facebook, TikTok, WhatsApp, email), owner-editable |
 | 8 | Transport with call button | `GET /transport` with `tel:` links, owner CRUD |
 | 9 | Bundles with editable prices | packages (items + own price), validated against stock |

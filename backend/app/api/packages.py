@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -9,20 +10,22 @@ from app.core.errors import Conflict, DomainError, NotFound
 from app.core.security import get_current_admin
 from app.models.booking import BookingItem
 from app.models.catalog import AgeCategory, Equipment, Package, PackageItem
-from app.schemas.catalog import PackageCreate, PackageItemIn, PackageOut, PackageUpdate
+from app.schemas.catalog import PackageAvailability, PackageCreate, PackageItemIn, PackageOut, PackageUpdate
 from app.schemas.common import Page
 from app.services import audit
+from app.services.availability import calendar_for_package, resolve_window
 
 router = APIRouter(prefix="/packages", tags=["packages"])
 admin_router = APIRouter(prefix="/admin/packages", tags=["admin: packages"], dependencies=[Depends(get_current_admin)])
 
 SORTS = {
+    "default": (Package.sort_order.asc(), Package.age_category.asc(), Package.price.asc()),
     "category": (Package.age_category.asc(), Package.price.asc()),
     "price_asc": (Package.price.asc(),),
     "price_desc": (Package.price.desc(),),
     "name": (Package.name.asc(),),
 }
-Sort = Literal["category", "price_asc", "price_desc", "name"]
+Sort = Literal["default", "category", "price_asc", "price_desc", "name"]
 
 
 def _build_items(db, items: list[PackageItemIn]) -> list[PackageItem]:
@@ -55,10 +58,32 @@ def list_packages(
     page: PageParams = PageDep,
     age_category: AgeCategory | None = None,
     q: str | None = Query(None, max_length=100),
-    sort: Sort = "category",
+    sort: Sort = "default",
 ):
     stmt = _filters(select(Package).where(Package.is_active.is_(True)), q, age_category)
     return paginate(db, stmt.order_by(*SORTS[sort]), page)
+
+
+@router.get(
+    "/{package_id}/availability",
+    response_model=PackageAvailability,
+    summary="Day-by-day availability for a whole package (limited by its scarcest item)",
+)
+def package_availability(
+    package_id: int, db: DbDep, start: date | None = None, end: date | None = None
+):
+    """`available_units` is how many complete copies of the package can be booked that day.
+    Dates are inclusive; ask for up to `AVAILABILITY_MAX_DAYS` days (366 by default)."""
+    pkg = db.get(Package, package_id)
+    if pkg is None or not pkg.is_active:
+        raise NotFound("Package not found.")
+    start, end = resolve_window(start, end)
+    days = calendar_for_package(db, pkg, start, end)
+    return {
+        "package_id": package_id,
+        "days": days,
+        "min_available": min(day["available_units"] for day in days),
+    }
 
 
 @router.get("/{package_id}", response_model=PackageOut)
@@ -76,7 +101,7 @@ def admin_list(
     age_category: AgeCategory | None = None,
     q: str | None = Query(None, max_length=100),
     active: bool | None = None,
-    sort: Sort = "category",
+    sort: Sort = "default",
 ):
     stmt = _filters(select(Package), q, age_category)
     if active is not None:

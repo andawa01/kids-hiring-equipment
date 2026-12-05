@@ -1,5 +1,9 @@
 """The scenarios listed in section 15 of the proposal."""
 
+from datetime import UTC, date, datetime
+
+from app.core import timeutil
+from app.core.config import settings
 from tests.conftest import API, approve, book, booking_id, booking_payload, future, make_equipment
 
 
@@ -243,3 +247,19 @@ def test_cannot_delete_equipment_used_in_bookings(client, admin_headers):
     assert r.status_code == 409 and r.json()["code"] == "in_use"
     spare = make_equipment(client, admin_headers, "Spare")
     assert client.delete(f"{API}/admin/equipment/{spare['id']}", headers=admin_headers).status_code == 204
+
+
+def test_today_is_decided_in_the_configured_timezone(monkeypatch):
+    """BOOK-15: every date decision uses one timezone-aware helper, never UTC or the server clock."""
+
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            instant = datetime(2026, 12, 31, 12, 0, tzinfo=UTC)
+            return instant.astimezone(tz) if tz else instant
+
+    monkeypatch.setattr(settings, "timezone", "Pacific/Kiritimati")  # UTC+14: already New Year there
+    monkeypatch.setattr(timeutil, "datetime", FixedDatetime)
+    assert timeutil.today_local() == date(2027, 1, 1)
+    monkeypatch.setattr(settings, "timezone", "Africa/Nairobi")  # UTC+3: still the 31st
+    assert timeutil.today_local() == date(2026, 12, 31)

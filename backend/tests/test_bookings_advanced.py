@@ -346,3 +346,63 @@ def test_integrity_check_detects_overbooking_even_if_someone_bypasses_the_servic
     assert res["ok"] is False and res["overbookings"][0]["owned"] == 1 and res["overbookings"][0]["peak_held"] == 3
     with SessionLocal() as db:
         assert len(maintenance.find_overbookings(db)) == 1
+
+
+# ------------------------------------------------------------------ Phase 2: batch and package availability
+def test_batch_availability_matches_the_single_item_endpoint(client, admin_headers):
+    castle = make_equipment(client, admin_headers, "Castle", units=3)
+    slide = make_equipment(client, admin_headers, "Slide", units=2)
+    book(client, castle["id"], 2, start=5, end=6)
+    book(client, slide["id"], 1, start=6, end=7, phone="0700000002")
+    window = {"start": future(4), "end": future(8)}
+    body = client.get(
+        f"{API}/equipment/availability",
+        params={**window, "equipment_ids": f"{castle['id']},{slide['id']},{castle['id']}"},
+    ).json()
+    assert [item["equipment_id"] for item in body["items"]] == [castle["id"], slide["id"]]  # deduped, request order
+    for item in body["items"]:
+        single = client.get(f"{API}/equipment/{item['equipment_id']}/availability", params=window).json()
+        assert item["days"] == single["days"] and item["min_available"] == single["min_available"]
+    assert [d["available_units"] for d in body["items"][0]["days"]] == [3, 1, 1, 3, 3]
+
+
+def test_package_availability_is_limited_by_its_scarcest_item(client, admin_headers):
+    castle = make_equipment(client, admin_headers, "Castle", units=3)
+    slide = make_equipment(client, admin_headers, "Slide", units=3)
+    pkg = client.post(
+        f"{API}/admin/packages",
+        headers=admin_headers,
+        json={
+            "name": "Combo",
+            "age_category": "kids",
+            "price": 5000,
+            "items": [
+                {"equipment_id": castle["id"], "quantity": 1},
+                {"equipment_id": slide["id"], "quantity": 2},
+            ],
+        },
+    ).json()
+    window = {"start": future(10), "end": future(10)}
+    day = client.get(f"{API}/packages/{pkg['id']}/availability", params=window).json()
+    assert day["days"] == [{"date": future(10), "available_units": 1}] and day["min_available"] == 1  # 3 slides / 2
+    book(client, slide["id"], 2, start=10, end=10)
+    after = client.get(f"{API}/packages/{pkg['id']}/availability", params=window).json()
+    assert after["days"][0]["available_units"] == 0 and after["min_available"] == 0
+    client.patch(f"{API}/admin/equipment/{castle['id']}", headers=admin_headers, json={"is_active": False})
+    assert client.get(f"{API}/packages/{pkg['id']}/availability", params=window).json()["days"][0]["available_units"] == 0  # noqa: E501
+
+
+def test_availability_rejects_bad_ranges_ids_and_caps(client, admin_headers):
+    eq = make_equipment(client, admin_headers)
+    url = f"{API}/equipment/availability"
+    bad_range = lambda **p: client.get(url, params={"equipment_ids": str(eq["id"]), **p}).json()["code"]  # noqa: E731
+    assert bad_range(start=future(10), end=future(0)) == "bad_range"
+    assert bad_range(start=future(0), end=future(400)) == "bad_range"
+    assert client.get(url, params={"equipment_ids": "1,two"}).json()["code"] == "bad_equipment_ids"
+    assert client.get(url, params={"equipment_ids": " "}).json()["code"] == "bad_equipment_ids"
+    too_many = ",".join(str(i) for i in range(1, 52))
+    assert client.get(url, params={"equipment_ids": too_many}).json()["code"] == "bad_equipment_ids"
+    default = client.get(url, params={"equipment_ids": str(eq["id"])}).json()
+    assert default["start_date"] == str(today_local()) and len(default["items"][0]["days"]) == 61
+    assert client.get(url, params={"equipment_ids": "999"}).status_code == 404
+    assert client.get(f"{API}/packages/999/availability").status_code == 404

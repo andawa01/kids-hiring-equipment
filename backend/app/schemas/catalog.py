@@ -15,6 +15,7 @@ class EquipmentBase(BaseModel):
     gallery: list[str] = Field(default=[], max_length=12)
     price_per_day: Money = Field(ge=0)
     is_active: bool = True
+    sort_order: int = Field(default=0, ge=0, description="lower numbers appear first; ties fall back to name")
 
 
 class EquipmentCreate(EquipmentBase):
@@ -29,6 +30,7 @@ class EquipmentUpdate(BaseModel):
     gallery: list[str] | None = Field(default=None, max_length=12)
     price_per_day: Money | None = Field(default=None, ge=0)
     is_active: bool | None = None
+    sort_order: int | None = Field(default=None, ge=0)
     total_units: int | None = Field(default=None, ge=0)
 
 
@@ -51,6 +53,29 @@ class EquipmentAvailability(BaseModel):
     min_available: int
 
 
+class BatchAvailabilityItem(BaseModel):
+    equipment_id: int
+    days: list[DayAvailability]
+    min_available: int
+
+
+class BatchAvailability(BaseModel):
+    start_date: date
+    end_date: date
+    items: list[BatchAvailabilityItem]
+
+
+class PackageAvailabilityDay(BaseModel):
+    date: date
+    available_units: int = Field(description="how many copies of the whole package are free that day")
+
+
+class PackageAvailability(BaseModel):
+    package_id: int
+    days: list[PackageAvailabilityDay]
+    min_available: int
+
+
 # ---------- Packages ----------
 class PackageItemIn(BaseModel):
     equipment_id: int
@@ -70,6 +95,7 @@ class PackageBase(BaseModel):
     price: Money = Field(gt=0)
     image_url: str | None = None
     is_active: bool = True
+    sort_order: int = Field(default=0, ge=0, description="lower numbers appear first within an age group")
 
 
 class PackageCreate(PackageBase):
@@ -83,6 +109,7 @@ class PackageUpdate(BaseModel):
     price: Money | None = Field(default=None, gt=0)
     image_url: str | None = None
     is_active: bool | None = None
+    sort_order: int | None = Field(default=None, ge=0)
     items: list[PackageItemIn] | None = Field(default=None, min_length=1, max_length=50)
 
 

@@ -22,6 +22,7 @@ Set as environment variables or in `backend/.env`. `ENVIRONMENT=prod` makes the 
 | `DEFAULT_HOLD_MINUTES` | 120 | how long a pending request holds stock (owner can change in Settings) |
 | `MAX_RENTAL_DAYS` | 14 | longest booking |
 | `MIN_LEAD_HOURS` / `MAX_ADVANCE_DAYS` | 0 / 365 | notice and horizon (Settings can override) |
+| `AVAILABILITY_MAX_DAYS` | 366 | longest date range a calendar request may ask for (inclusive) |
 | `CANCEL_CUTOFF_HOURS` | 24 | customers can't cancel/move an approved booking later than this before it starts |
 | `TAX_PERCENT` / `CURRENCY` | 0 / KES | tax added to totals |
 | `CUSTOMER_RETENTION_DAYS` | 730 | personal data of old, settled customers is anonymised |

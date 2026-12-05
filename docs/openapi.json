@@ -3884,6 +3884,162 @@
           }
         }
       }
+    },
+    "/api/v1/equipment/availability": {
+      "get": {
+        "tags": [
+          "equipment"
+        ],
+        "summary": "Day-by-day free units for several items at once, for a month calendar",
+        "description": "One request fills a whole calendar viewport. Dates are inclusive; ask for up to\n`AVAILABILITY_MAX_DAYS` days (366 by default).",
+        "operationId": "batch_availability_api_v1_equipment_availability_get",
+        "parameters": [
+          {
+            "name": "equipment_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "comma-separated ids, e.g. 1,2,3 (1-50 items)",
+              "title": "Equipment Ids"
+            },
+            "description": "comma-separated ids, e.g. 1,2,3 (1-50 items)"
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchAvailability"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/packages/{package_id}/availability": {
+      "get": {
+        "tags": [
+          "packages"
+        ],
+        "summary": "Day-by-day availability for a whole package (limited by its scarcest item)",
+        "description": "`available_units` is how many complete copies of the package can be booked that day.\nDates are inclusive; ask for up to `AVAILABILITY_MAX_DAYS` days (366 by default).",
+        "operationId": "package_availability_api_v1_packages__package_id__availability_get",
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Package Id"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageAvailability"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5169,6 +5325,13 @@
             "title": "Is Active",
             "default": true
           },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first; ties fall back to name",
+            "default": 0
+          },
           "total_units": {
             "type": "integer",
             "minimum": 0.0,
@@ -5231,6 +5394,13 @@
             "type": "boolean",
             "title": "Is Active",
             "default": true
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first; ties fall back to name",
+            "default": 0
           },
           "id": {
             "type": "integer",
@@ -5352,6 +5522,18 @@
               }
             ],
             "title": "Is Active"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
           },
           "total_units": {
             "anyOf": [
@@ -6047,6 +6229,13 @@
             "title": "Is Active",
             "default": true
           },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first within an age group",
+            "default": 0
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/PackageItemIn"
@@ -6145,6 +6334,13 @@
             "type": "boolean",
             "title": "Is Active",
             "default": true
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first within an age group",
+            "default": 0
           },
           "id": {
             "type": "integer",
@@ -6246,6 +6442,18 @@
               }
             ],
             "title": "Is Active"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
           },
           "items": {
             "anyOf": [
@@ -7089,6 +7297,13 @@
             "type": "boolean",
             "title": "Is Active",
             "default": true
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first",
+            "default": 0
           }
         },
         "type": "object",
@@ -7134,6 +7349,13 @@
             "type": "boolean",
             "title": "Is Active",
             "default": true
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "lower numbers appear first",
+            "default": 0
           },
           "id": {
             "type": "integer",
@@ -7215,6 +7437,18 @@
               }
             ],
             "title": "Is Active"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
           }
         },
         "type": "object",
@@ -7277,6 +7511,106 @@
         },
         "type": "object",
         "title": "VoidIn"
+      },
+      "BatchAvailability": {
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "End Date"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchAvailabilityItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_date",
+          "end_date",
+          "items"
+        ],
+        "title": "BatchAvailability"
+      },
+      "BatchAvailabilityItem": {
+        "properties": {
+          "equipment_id": {
+            "type": "integer",
+            "title": "Equipment Id"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayAvailability"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "min_available": {
+            "type": "integer",
+            "title": "Min Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "equipment_id",
+          "days",
+          "min_available"
+        ],
+        "title": "BatchAvailabilityItem"
+      },
+      "PackageAvailability": {
+        "properties": {
+          "package_id": {
+            "type": "integer",
+            "title": "Package Id"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/PackageAvailabilityDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "min_available": {
+            "type": "integer",
+            "title": "Min Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "package_id",
+          "days",
+          "min_available"
+        ],
+        "title": "PackageAvailability"
+      },
+      "PackageAvailabilityDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "available_units": {
+            "type": "integer",
+            "title": "Available Units",
+            "description": "how many copies of the whole package are free that day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "available_units"
+        ],
+        "title": "PackageAvailabilityDay"
       }
     },
     "securitySchemes": {

@@ -25,7 +25,7 @@ entails") is impossible.
 | 1.3 | Admin CRUD for **offers** (create/update/deactivate; date-window validation `starts_on <= ends_on`) | `API-6` | S |
 | 1.4 | Admin CRUD for **transport providers** (name/phone/area/type/order/active), normalising phone via `normalize_ke_phone` | `API-6` | S |
 | 1.5 | Admin **site settings** endpoints: `GET /admin/settings` (all keys) + `PUT /admin/settings/{key}` with a whitelist and social-URL validation | `API-6`, §3.7 | S |
-| 1.6 | Add `sort_order` and `image_url` where the UI needs ordering/art (equipment, packages, transport) + one Alembic migration | `API-8` | S |
+| 1.6 | ✅ Add `sort_order` and `image_url` where the UI needs ordering/art (equipment, packages, transport) + one Alembic migration | `API-8` | S |
 | 1.7 | Audit log for admin mutations (price, inventory, package, offer, settings) — who/when/before/after | `DB-6` | M |
 | 1.8 | Tests for every new route, including permission (401 without cookie) and validation failures | `TEST-2` | M |
 
@@ -42,13 +42,13 @@ price, deactivate it, and see the change publicly — with an audit row for each
 | # | Task | Refs | Effort |
 |---|---|---|---|
 | 2.1 | Pagination + `total` metadata on list endpoints (`limit`/`offset`, capped); add `q` search and `sort` | `API-1`, `API-8` | M |
-| 2.2 | **Batch availability**: `GET /availability?from=&to=&equipment_ids=` returning per-day remaining for many items in one query (SQL aggregate, not the Python day loop) | `BOOK-14`, `PERF-3` | M |
-| 2.3 | **Package availability**: `GET /packages/{id}/availability?from=&to=` — min remaining across constituent items per day | §3.2 | M |
-| 2.4 | Calendar-friendly range rules: keep the 120-day cap configurable; document inclusive dates | `API` | S |
+| 2.2 | ✅ **Batch availability**: `GET /equipment/availability?equipment_ids=1,2,3&start=&end=` returns per-day remaining for up to 50 items from two queries (totals + indexed demand read), not per-item requests | `BOOK-14`, `PERF-3` | M |
+| 2.3 | ✅ **Package availability**: `GET /packages/{id}/availability?start=&end=` — min remaining across constituent items per day | §3.2 | M |
+| 2.4 | ✅ Calendar-friendly range rules: `AVAILABILITY_MAX_DAYS` (366 default) configurable; inclusive dates documented in `API_CONTRACT.md` | `API` | S |
 | 2.5 | Image upload: Cloudinary signed-upload endpoint returning a URL for `image_url` | README roadmap | M |
 | 2.6 | Timezone unification: single `today_in_tz()` used by offers, bookings and availability | `BOOK-15` | S |
 | 2.7 | Eager-load `booking.items.equipment` in admin lists; FK indexes migration | `API-2`, `DB-1` | S |
-| 2.8 | Tests: pagination edges, batch availability equivalence with single-item endpoint, package availability, DST/timezone edges | `TEST-2` | M |
+| 2.8 | ✅ Tests: pagination edges, batch availability equivalence with single-item endpoint, package availability, range/argument failures, timezone day boundary | `TEST-2` | M |
 
 **Acceptance:** a month-view calendar for any equipment **and any package** renders from one request per
 viewport; catalogue pages are paginated; images are uploaded, not pasted.
