@@ -34,3 +34,13 @@ PARTYPLAY_TEST_PGSERVER=1 pytest             # real PostgreSQL incl. race-condit
 ruff check app tests && mypy app             # quality gates (CI runs these too)
 ```
 Status of every item in the review: **docs/GAP_RESOLUTION.md**.
+
+## Frontend
+
+A React + TypeScript + Vite frontend lives in `frontend/`. See `frontend/ARCHITECTURE.md`, `frontend/BUILD_PLAN.md`, and `frontend/DEPENDENCIES.md`.
+
+```bash
+cd frontend
+npm install
+npm run dev     # http://localhost:5173 (proxies /api → http://localhost:8000)
+```
