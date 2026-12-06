@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+from urllib.parse import parse_qs, urlparse
 
 from app.core.config import settings
 from app.core.logging import JsonFormatter, request_id_var
@@ -115,6 +116,50 @@ def test_public_settings_expose_only_safe_keys(client, admin_headers):
     )
     assert client.get(f"{API}/admin/settings", headers=admin_headers).json()["hold_minutes"] == "90"
     assert client.patch(f"{API}/admin/settings", headers=admin_headers, json={"tagline": "x" * 600}).status_code == 422
+
+
+def test_whatsapp_link_accepts_local_and_international_numbers(client, admin_headers):
+    def link(number):
+        saved = client.patch(f"{API}/admin/settings", headers=admin_headers, json={"whatsapp_number": number})
+        assert saved.status_code == 200
+        return client.get(f"{API}/settings").json()["whatsapp_link"]
+
+    expected = "https://wa.me/254712345678"
+    assert link("0712 345 678") == expected  # local format
+    assert link("0712-345-678") == expected
+    assert link("712345678") == expected  # no leading 0
+    assert link("+254 712 345 678") == expected  # already international
+    assert link("+254 0712 345 678") == expected  # country code plus trunk 0
+    assert link("00254 712 345 678") == expected  # international dialling prefix
+    assert link("+44 20 7946 0958") == "https://wa.me/442079460958"  # other countries are left alone
+    assert link("") == ""  # nothing configured: no button
+
+
+def test_whatsapp_number_setting_rejects_unusable_values(client, admin_headers):
+    def save(number):
+        return client.patch(f"{API}/admin/settings", headers=admin_headers, json={"whatsapp_number": number})
+
+    for number in ("not a number", "0712", "020 7946 0958", "+254"):
+        r = save(number)
+        assert r.status_code == 422 and r.json()["code"] == "invalid_setting"
+    assert client.get(f"{API}/settings").json()["whatsapp_link"] == ""  # nothing invalid was stored
+
+
+def test_equipment_whatsapp_link_prefills_the_item_name(client, admin_headers):
+    client.patch(f"{API}/admin/settings", headers=admin_headers, json={"whatsapp_number": "0712 345 678"})
+    eq = make_equipment(client, admin_headers, "Bouncing Castle")
+    body = client.get(f"{API}/equipment/{eq['id']}/whatsapp-link").json()
+    parsed = urlparse(body["whatsapp_link"])
+    assert parsed.scheme == "https" and parsed.netloc == "wa.me" and parsed.path == "/254712345678"
+    assert parse_qs(parsed.query)["text"] == ["Hi PartyPlay, I would like to ask about Bouncing Castle."]
+    assert body["equipment_id"] == eq["id"] and body["name"] == "Bouncing Castle"
+
+    client.patch(f"{API}/admin/settings", headers=admin_headers, json={"whatsapp_number": ""})
+    assert client.get(f"{API}/equipment/{eq['id']}/whatsapp-link").json()["whatsapp_link"] == ""
+
+    client.patch(f"{API}/admin/equipment/{eq['id']}", headers=admin_headers, json={"is_active": False})
+    assert client.get(f"{API}/equipment/{eq['id']}/whatsapp-link").status_code == 404
+    assert client.get(f"{API}/equipment/99999/whatsapp-link").status_code == 404
 
 
 def test_cloudinary_upload_signature(client, admin_headers, monkeypatch):

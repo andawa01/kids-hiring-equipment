@@ -70,6 +70,13 @@ def admin_put(values: dict[str, str], admin: AdminDep, db: DbDep):
                 ok = False
             if not ok:
                 raise DomainError(f"'{key}' must be a number between {lo} and {hi}.", 422, "invalid_setting")
+        if key == "whatsapp_number" and value.strip() and not site_settings.normalize_whatsapp_number(value):
+            raise DomainError(
+                "'whatsapp_number' must be a Kenyan mobile (0712…, 712…, +254 712…) or an international number "
+                "with its country code.",
+                422,
+                "invalid_setting",
+            )
     before = _all(db)
     site_settings.set_many(db, values)
     audit.add(db, admin, "update", "settings", None, before={k: before[k] for k in values}, after=values)

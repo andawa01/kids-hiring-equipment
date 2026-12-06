@@ -76,6 +76,15 @@ class PackageAvailability(BaseModel):
     min_available: int
 
 
+class WhatsappLinkOut(BaseModel):
+    equipment_id: int
+    name: str
+    message: str
+    whatsapp_link: str = Field(
+        description="ready-to-open wa.me URL with the message prefilled; empty when the owner has not set a number"
+    )
+
+
 # ---------- Packages ----------
 class PackageItemIn(BaseModel):
     equipment_id: int

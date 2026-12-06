@@ -502,6 +502,49 @@
         }
       }
     },
+    "/api/v1/equipment/{equipment_id}/whatsapp-link": {
+      "get": {
+        "tags": [
+          "equipment"
+        ],
+        "summary": "A WhatsApp chat link with this item's name prefilled, for the page's chat button",
+        "description": "`whatsapp_link` is \"\" when the owner has not set a WhatsApp number, so the button can be hidden.",
+        "operationId": "whatsapp_link_for_equipment_api_v1_equipment__equipment_id__whatsapp_link_get",
+        "parameters": [
+          {
+            "name": "equipment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Equipment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/equipment/{equipment_id}": {
       "get": {
         "tags": [
@@ -6084,6 +6127,35 @@
           "total_discount"
         ],
         "title": "OfferRedemptionOut"
+      },
+      "WhatsappLinkOut": {
+        "properties": {
+          "equipment_id": {
+            "type": "integer",
+            "title": "Equipment Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "whatsapp_link": {
+            "type": "string",
+            "title": "Whatsapp Link",
+            "description": "ready-to-open wa.me URL with the message prefilled; empty when the owner has not set a number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "equipment_id",
+          "name",
+          "message",
+          "whatsapp_link"
+        ],
+        "title": "WhatsappLinkOut"
       },
       "Page_OfferRedemptionOut_": {
         "properties": {
