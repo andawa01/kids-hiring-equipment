@@ -13,5 +13,5 @@
 | 9 | Bundles with editable prices | packages (items + own price), validated against stock |
 | 10 | Editable offers | `GET /offers` (running today), owner CRUD with dates, caps, minimum spend and optional **promo codes**; applied in quotes and saved on the booking, with `GET /admin/offers/stats` for redemptions |
 
-Beyond the proposal, added during hardening: customer self-service cancel/reschedule, **pay-on-delivery with a simulated admin collection path**, optional M-Pesa prompts, payment records and voiding, closed dates, notice/horizon rules, admin team with roles and two-factor, audit log, integrity monitor, data anonymisation.
-Still planned for later (as in the proposal): customer accounts, refunds, built-in live chat, driver tracking, reports and analytics.
+Beyond the proposal, added during hardening: customer self-service cancel/reschedule, **pay-on-delivery with a simulated admin collection path**, optional M-Pesa prompts, payment records, voiding and full/partial refunds, hold-expiry emails, closed dates, notice/horizon rules, admin team with roles and two-factor, audit log, integrity monitor, data anonymisation.
+Still planned for later (as in the proposal): customer accounts, built-in live chat, driver tracking, reports and analytics.

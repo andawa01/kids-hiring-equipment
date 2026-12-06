@@ -131,9 +131,12 @@ can reply within the same session; no unauthenticated user can read another thre
 | 6.2 | ✅ **Pay-on-delivery selected** for launch; the simulated collection path is admin-only (`POST /admin/bookings/{id}/payments/pay-on-delivery`), and `payment_provider` is public/editable | — | — |
 | 6.3 | ✅ `amount_paid`, `balance` and `payment_status` (unpaid/partial/paid) are on every booking and admin list; deposits work as partial payments | `BOOK-11` | M |
 | 6.4 | ✅ M-Pesa callback is signature-secret-protected, idempotent and replay-safe; pay-on-delivery needs no provider callback and is simulated by 6.2 | `BOOK-11` | M |
-| 6.5 | 🟡 Requested/approved/rejected emails exist; the hold-expiring email is still to add | — | M |
-| 6.6 | 🟡 Voiding a payment restores the balance and voided rows no longer count as revenue; a dedicated refund/partial-refund workflow is still to add | — | M |
-| 6.7 | 🟡 Callback replay, partial payment, idempotency, rounding and void/revenue tests exist; a refund test waits on 6.6 | `TEST-2` | M |
+| 6.5 | ✅ Requested/approved/rejected emails plus a customer email when a pending hold expires | — | M |
+| 6.6 | ✅ Full and partial refunds per payment (`POST /admin/bookings/{id}/payments/{payment_id}/refund`) reopen the balance; voided and refunded money is excluded from revenue | — | M |
+| 6.7 | ✅ Callback replay, partial payment, idempotency, rounding, refunds, hold-expiry email and revenue tests | `TEST-2` | M |
+
+**Phase 6 acceptance:** a booking starts unpaid, the owner collects a pay-on-delivery payment (or refunds part of it),
+admin totals show the correct paid/refunded/outstanding amounts, and an expired hold emails the customer.
 
 ---
 

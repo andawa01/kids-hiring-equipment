@@ -125,11 +125,22 @@ class Booking(Base):
 
     @property
     def amount_paid(self) -> Decimal:
-        return sum((p.amount for p in self.payments if p.status == PaymentStatus.CONFIRMED), Decimal("0.00"))
+        return sum(
+            (p.amount - p.refunded_amount for p in self.payments if p.status == PaymentStatus.CONFIRMED),
+            Decimal("0.00"),
+        )
 
     @property
     def balance(self) -> Decimal:
         return self.total_amount - self.amount_paid
+
+    @property
+    def refunded_amount(self) -> Decimal:
+        return sum((p.refunded_amount for p in self.payments), Decimal("0.00"))
+
+    @property
+    def refundable_amount(self) -> Decimal:
+        return sum((p.refundable_amount for p in self.payments), Decimal("0.00"))
 
     @property
     def payment_status(self) -> str:
@@ -235,6 +246,8 @@ class Payment(Base):
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     failure_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     raw_callback: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    refunded_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     recorded_by: Mapped[str] = mapped_column(String(120), default="")
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -242,8 +255,15 @@ class Payment(Base):
 
     booking: Mapped[Booking] = relationship(back_populates="payments")
 
+    @property
+    def refundable_amount(self) -> Decimal:
+        if self.status != PaymentStatus.CONFIRMED:
+            return Decimal("0.00")
+        return max(self.amount - self.refunded_amount, Decimal("0.00"))
+
     __table_args__ = (
         CheckConstraint("amount > 0", name="ck_payment_amount_pos"),
+        CheckConstraint("refunded_amount >= 0 AND refunded_amount <= amount", name="ck_payment_refund_bounds"),
         enum_check("method", PaymentMethod, "ck_payments_method"),
         enum_check("status", PaymentStatus, "ck_payments_status"),
         # the same M-Pesa code can never be recorded twice (DB-7)

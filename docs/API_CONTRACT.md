@@ -57,6 +57,18 @@ This endpoint is the **simulated** collection path for the pay-on-delivery provi
 it cannot be used by a stranger to mark a booking paid. Send an `Idempotency-Key` to make a retry safe.
 The owner can switch `payment_provider` to `mpesa` later from `PATCH /admin/settings` once M-Pesa is configured.
 
+Refunds are recorded against the payment, not the booking. Omit `amount` to refund whatever is left;
+partial refunds can be repeated. Booking totals expose `refunded_amount`, `refundable_amount` and the
+recomputed `amount_paid`/`balance`:
+```bash
+curl -X POST $API/admin/bookings/12/payments/3/refund \
+  -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
+  -d '{"amount":500,"reason":"damaged slide"}'
+```
+A payment with refunds cannot be voided; record another refund instead. `void` remains for payments
+recorded by mistake. Refund errors are `422 over_refund`, `409 already_refunded`, and `409 has_refunds`
+when a refunded payment is voided.
+
 ## Settings and chat
 `GET /settings` is public and returns the business details, social links and `whatsapp_link`. The owner
 may save the WhatsApp number locally (`0712 345 678`, `712345678`) or with a country code

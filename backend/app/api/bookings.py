@@ -31,6 +31,7 @@ from app.schemas.booking import (
     PayOnDeliveryIn,
     QuoteOut,
     QuoteRequest,
+    RefundIn,
     RescheduleIn,
     VoidIn,
 )
@@ -357,6 +358,25 @@ def void_payment(booking_id: int, payment_id: int, body: VoidIn, admin: AdminDep
     audit.add(
         db, admin, "payment_voided", "booking", booking.id,
         after={"payment_id": payment_id, "reason": body.reason}
+    )
+    db.commit()
+    return booking
+
+
+@admin_router.post(
+    "/bookings/{booking_id}/payments/{payment_id}/refund",
+    response_model=BookingAdminOut,
+    summary="Refund all or part of a confirmed payment",
+)
+def refund_payment(booking_id: int, payment_id: int, body: RefundIn, admin: AdminDep, db: DbDep):
+    booking, amount = payments.refund_payment(db, booking_id, payment_id, body, admin)
+    audit.add(
+        db,
+        admin,
+        "payment_refunded",
+        "booking",
+        booking.id,
+        after={"payment_id": payment_id, "amount": str(amount), "reason": body.reason},
     )
     db.commit()
     return booking

@@ -149,6 +149,9 @@ class PaymentOut(ORMModel):
     phone: str | None
     note: str | None
     failure_reason: str | None
+    refunded_amount: Money
+    refundable_amount: Money
+    refunded_at: datetime | None
     recorded_by: str
     received_at: datetime | None
     created_at: datetime
@@ -189,6 +192,8 @@ class BookingPublicOut(ORMModel):
     total_amount: Money
     amount_paid: Money
     balance: Money
+    refunded_amount: Money
+    refundable_amount: Money
     payment_status: str
     reschedule_count: int
     created_at: datetime
@@ -241,6 +246,13 @@ class PayOnDeliveryIn(BaseModel):
     method: PaymentMethod = Field(default=PaymentMethod.CASH, description="how the money was handed over")
     reference: str | None = Field(default=None, max_length=80, description="receipt / reference (optional; must be unique)")  # noqa: E501
     note: str | None = Field(default=None, max_length=500)
+
+
+class RefundIn(BaseModel):
+    """Refund all or part of a confirmed payment. Omit `amount` to refund what is left."""
+
+    amount: Money | None = Field(default=None, gt=0)
+    reason: str | None = Field(default=None, max_length=300)
 
 
 class VoidIn(BaseModel):

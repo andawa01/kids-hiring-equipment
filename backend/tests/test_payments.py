@@ -154,6 +154,53 @@ def test_payment_provider_defaults_to_pay_on_delivery_and_is_editable(client, ad
     ).json()["code"] == "invalid_setting"
 
 
+def refund(client, s, payment_id, **body):
+    return client.post(
+        f"{API}/admin/bookings/{s['bid']}/payments/{payment_id}/refund", headers=s["h"], json=body
+    )
+
+
+def test_refunds_can_be_partial_then_full_and_reopen_the_balance(client, paid_setup):
+    s = paid_setup
+    p = collect(client, s).json()["payments"][0]
+    r = refund(client, s, p["id"], amount=500, reason="damaged slide")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["payment_status"] == "partial" and body["balance"] == 500
+    assert body["refunded_amount"] == 500 and body["refundable_amount"] == 1500
+    paid_row = body["payments"][0]
+    assert paid_row["refunded_amount"] == 500 and paid_row["refundable_amount"] == 1500
+    assert paid_row["refunded_at"] and "damaged slide" in paid_row["note"]
+
+    body = refund(client, s, p["id"]).json()  # refund whatever is left
+    assert body["payment_status"] == "unpaid" and body["balance"] == 2000
+    assert body["refunded_amount"] == 2000 and body["refundable_amount"] == 0
+    assert body["payments"][0]["refundable_amount"] == 0
+
+    again = refund(client, s, p["id"])
+    assert again.status_code == 409 and again.json()["code"] == "already_refunded"
+
+
+def test_a_refund_cannot_exceed_what_was_paid(client, paid_setup):
+    s = paid_setup
+    p = collect(client, s, amount=500).json()["payments"][0]
+    too_much = refund(client, s, p["id"], amount=500.01)
+    assert too_much.status_code == 422 and too_much.json()["code"] == "over_refund"
+    assert refund(client, s, p["id"], amount=200).status_code == 200
+    assert refund(client, s, p["id"], amount=301).status_code == 422
+
+
+def test_refunded_money_leaves_revenue_and_cannot_be_voided(client, paid_setup):
+    s = paid_setup
+    p = collect(client, s).json()["payments"][0]
+    assert client.get(f"{API}/admin/dashboard", headers=s["h"]).json()["revenue_this_month"] == 2000
+    refund(client, s, p["id"], amount=600)
+    assert client.get(f"{API}/admin/dashboard", headers=s["h"]).json()["revenue_this_month"] == 1400
+    blocked = client.post(f"{API}/admin/bookings/{s['bid']}/payments/{p['id']}/void", headers=s["h"], json={})
+    assert blocked.status_code == 409 and blocked.json()["code"] == "has_refunds"
+    assert refund(client, s, p["id"], amount=9999).status_code == 422
+
+
 def test_no_payments_on_rejected_requests(client, admin_headers):
     eq = make_equipment(client, admin_headers)
     bid = booking_id(client, admin_headers, book(client, eq["id"], 1).json()["reference"])

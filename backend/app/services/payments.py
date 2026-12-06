@@ -13,7 +13,7 @@ from app.core.errors import Conflict, DomainError, NotFound
 from app.core.timeutil import as_utc, utcnow
 from app.models.admin import Admin
 from app.models.booking import Booking, BookingStatus, Payment, PaymentMethod, PaymentStatus
-from app.schemas.booking import PaymentIn, PayOnDeliveryIn
+from app.schemas.booking import PaymentIn, PayOnDeliveryIn, RefundIn
 from app.services import mpesa
 from app.services.bookings import _lock_booking
 
@@ -77,6 +77,10 @@ def void_payment(db: Session, booking_id: int, payment_id: int, admin: Admin, re
     payment = next((p for p in booking.payments if p.id == payment_id), None)
     if payment is None:
         raise NotFound("Payment not found.")
+    if payment.refunded_amount > 0:
+        raise DomainError(
+            "This payment has refunds. Record another refund instead of voiding it.", 409, "has_refunds"
+        )
     if payment.status != PaymentStatus.CONFIRMED:
         raise DomainError(f"A {payment.status.value} payment cannot be voided.", 409, "bad_status")
     payment.status = PaymentStatus.VOIDED
@@ -84,6 +88,34 @@ def void_payment(db: Session, booking_id: int, payment_id: int, admin: Admin, re
     payment.note = f"{payment.note} | {note_suffix}" if payment.note else note_suffix
     db.commit()
     return booking
+
+
+def refund_payment(
+    db: Session, booking_id: int, payment_id: int, data: RefundIn, admin: Admin
+) -> tuple[Booking, Decimal]:
+    """Refund all or part of a confirmed payment. The balance opens back up by the refunded amount."""
+    booking = _lock_booking(db, booking_id)
+    payment = next((p for p in booking.payments if p.id == payment_id), None)
+    if payment is None:
+        raise NotFound("Payment not found.")
+    if payment.status != PaymentStatus.CONFIRMED:
+        raise DomainError(f"A {payment.status.value} payment cannot be refunded.", 409, "bad_status")
+    refundable = payment.refundable_amount
+    if refundable <= 0:
+        raise DomainError("This payment is already fully refunded.", 409, "already_refunded")
+    amount = refundable if data.amount is None else data.amount
+    if amount > refundable:
+        raise DomainError(
+            f"That is more than the refundable amount ({payment.currency} {refundable:,.2f}).",
+            422,
+            "over_refund",
+        )
+    payment.refunded_amount += amount
+    payment.refunded_at = utcnow()
+    note = f"Refunded {payment.currency} {amount:,.2f} by {admin.email}: {data.reason or 'no reason given'}"
+    payment.note = f"{payment.note} | {note}" if payment.note else note
+    db.commit()
+    return booking, amount
 
 
 def record_pay_on_delivery(

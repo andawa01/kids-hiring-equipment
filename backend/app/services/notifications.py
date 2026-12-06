@@ -85,6 +85,15 @@ def notify_customer_decision(s: dict) -> None:
     send_email(s["customer_email"], subject, f"Hi {s['customer_name']},\n\n{intro}{note}\n\n{_summary(s)}")
 
 
+def notify_customer_expired(s: dict) -> None:
+    send_email(
+        s["customer_email"],
+        f"Booking request {s['reference']} expired",
+        f"Hi {s['customer_name']},\n\nThe hold on your booking request ran out before it was confirmed, so the "
+        f"items are available again. If you still need them, please send a new request.\n\n{_summary(s)}",
+    )
+
+
 def notify_owner_customer_change(s: dict, what: str, owner_email: str) -> None:
     send_email(
         owner_email,

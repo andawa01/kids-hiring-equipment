@@ -43,7 +43,7 @@ def dashboard(db: Session) -> dict:
 
     month_start = utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     revenue = db.execute(
-        select(func.coalesce(func.sum(Payment.amount), 0)).where(
+        select(func.coalesce(func.sum(Payment.amount - Payment.refunded_amount), 0)).where(
             Payment.status == PaymentStatus.CONFIRMED, Payment.received_at >= month_start
         )
     ).scalar_one()
