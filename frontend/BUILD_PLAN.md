@@ -42,8 +42,8 @@ User-visible: homepage, equipment list, item detail, availability calendar, What
 | Task | Status | Effort |
 |---|---|---|
 | 1.1 `GET /equipment` list with pagination, search (`q`), filter (`category`), sort (`sort`), price range (`min_price`/`max_price`) | ✅ | M |
-| 1.2 `GET /equipment/:id` + `GET /equipment/:id/whatsapp-link` + availability calendar component | ⬜ | M |
-| 1.3 `GET /equipment/categories` for filter dropdown | ⬜ | S |
+| 1.2 `GET /equipment/:id` + `GET /equipment/:id/whatsapp-link` + availability calendar component | ✅ | M |
+| 1.3 `GET /equipment/categories` for filter dropdown | ✅ | S |
 | 1.4 ETag caching on catalogue GETs (`If-None-Match` / 304) | ⬜ | S |
 | 1.5 Homepage: hero + featured equipment grid + packages by age tier | ⬜ | M |
 | 1.6 WhatsApp chat button visible only when `whatsapp_link !== ""` | ⬜ | S |
