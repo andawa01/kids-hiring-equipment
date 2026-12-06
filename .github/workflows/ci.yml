@@ -152,9 +152,8 @@ jobs:
         run: npm run build
       - name: Test
         run: |
-          shopt -s nullglob
-          files=(src/**/*.{test,spec}.?(c|m)[jt]s(x))
-          if [ ${#files[@]} -eq 0 ]; then
+          test_files=$(find src -name '*.test.*' -o -name '*.spec.*' -name '*.{test,spec}.?(c|m)[jt]s(x)' 2>/dev/null | wc -l)
+          if [ "$test_files" -eq 0 ]; then
             echo "No test files found, skipping vitest"
             exit 0
           fi
