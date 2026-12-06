@@ -34,7 +34,7 @@ def main() -> None:
         by_name = {}
         for name, cat, price, qty, desc in EQUIPMENT:
             e = Equipment(name=name, slug=slugify(name), category=cat, price_per_day=Decimal(price),
-                          description=desc, inventory=EquipmentInventory(total_quantity=qty))
+                          description=desc, inventory=EquipmentInventory(total_units=qty))
             db.add(e)
             by_name[name] = e
         db.flush()
@@ -47,7 +47,7 @@ def main() -> None:
 
         db.add(Offer(title="First booking discount", description="10% off your first booking.",
                      discount_type="percent", discount_value=Decimal("10")))
-        db.add(TransportProvider(name="Sample Driver", phone="+254700000000", area="Nairobi", type="driver"))
+        db.add(TransportProvider(name="Sample Driver", phone="+254700000000", areas_served="Nairobi", kind="driver"))
         for k, v in SETTINGS.items():
             db.add(SiteSetting(key=k, value=v))
         db.commit()
