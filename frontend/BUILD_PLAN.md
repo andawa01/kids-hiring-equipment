@@ -45,8 +45,11 @@ User-visible: homepage, equipment list, item detail, availability calendar, What
 | 1.2 `GET /equipment/:id` + `GET /equipment/:id/whatsapp-link` + availability calendar component | ✅ | M |
 | 1.3 `GET /equipment/categories` for filter dropdown | ✅ | S |
 | 1.4 ETag caching on catalogue GETs (`If-None-Match` / 304) | ✅ | S |
-| 1.5 Homepage: hero + featured equipment grid + packages by age tier | ⬜ | M |
-| 1.6 WhatsApp chat button visible only when `whatsapp_link !== ""` | ⬜ | S |
+| 1.5 Homepage: hero + featured equipment grid + packages by age tier | ✅ | M |
+| 1.6 WhatsApp chat button visible only when `whatsapp_link !== ""` | ✅ | S |
+| 1.4 ETag caching on catalogue GETs (`If-None-Match` / 304) | ✅ | S |
+| 1.5 Homepage: hero + featured equipment grid + packages by age tier | ✅ | M |
+| 1.6 WhatsApp chat button visible only when `whatsapp_link !== ""` | ✅ | S |
 
 **Acceptance**: a visitor can browse the catalogue, open an item’s detail page, see the day-by-day
 availability calendar, and click a ready-to-open `wa.me` link when the owner has configured a number.
