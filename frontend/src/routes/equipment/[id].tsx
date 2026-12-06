@@ -42,6 +42,13 @@ export default function EquipmentDetail() {
           <p className="mt-1 text-sm text-gray-500">Category: {equipment.category}</p>
           <p className="text-sm text-gray-500">Stock: {equipment.total_units} units</p>
 
+          <Link
+            to={`/book?equipment_id=${equipment.id}`}
+            className="inline-block mt-4 mr-2 px-5 py-2 bg-indigo-600 text-white rounded-md font-medium hover:bg-indigo-700"
+          >
+            Book this equipment
+          </Link>
+
           {/* WhatsApp chat button — only when a number is configured */}
           {whatsapp?.whatsapp_link && (
             <a
