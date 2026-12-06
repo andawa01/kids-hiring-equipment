@@ -146,19 +146,19 @@ These come from `GAP_ANALYSIS.md`; several are **launch blockers** regardless of
 
 | # | Task | Refs | Effort |
 |---|---|---|---|
-| 7.1 | Refuse to boot with default/short `JWT_SECRET`; `ENVIRONMENT` switch forcing secure cookies and disabling `/docs` | `SEC-1`, `OPS-2` | S |
-| 7.2 | CSRF protection (double-submit token or strict Origin check) + `SameSite=Strict` on the admin cookie | `SEC-2` | M |
-| 7.3 | Login rate limiting/lockout; uniform timing for unknown emails | `SEC-3`, `SEC-8` | M |
-| 7.4 | JWT revocation (`jti` denylist or per-admin `token_version`) so logout is real | `SEC-4` | M |
-| 7.5 | Security headers, HTTPS redirect, restricted CORS methods/headers | `SEC-6`, `SEC-9` | S |
-| 7.6 | Catch-all JSON error handler (500s currently break the `{error:{…}}` contract) + request IDs | `API-9`, `API-12` | S |
-| 7.7 | `/health` split into liveness + readiness (`SELECT 1`) | `API-11` | S |
-| 7.8 | App `Dockerfile` (multi-stage), pinned/locked dependencies, app service in compose | `OPS-3`, `OPS-4` | M |
-| 7.9 | Scheduler for `expire_holds` (compose sidecar or cron) | `OPS-8` | S |
-| 7.10 | Structured JSON logging + error tracking | `OPS-7` | M |
-| 7.11 | `.env` resolved to an absolute path (CWD-independent) | `OPS-1` | S |
-| 7.12 | Backup/restore/rollback runbook | `OPS-9` | S |
-| 7.13 | OpenAPI artifact published for the frontend's typed client | `CI.md` §7 | S |
+| 7.1 | ✅ Refuse to boot with default/short `JWT_SECRET`; `ENVIRONMENT` switch forcing secure cookies and disabling `/docs` | `SEC-1`, `OPS-2` | S |
+| 7.2 | ✅ CSRF protection (double-submit token + strict Origin check) + HttpOnly session cookie; bearer requests skip CSRF | `SEC-2` | M |
+| 7.3 | ✅ Login rate limiting/lockout; uniform timing for unknown emails | `SEC-3`, `SEC-8` | M |
+| 7.4 | ✅ JWT revocation (`jti` denylist + per-admin `token_version`) so logout is real | `SEC-4` | M |
+| 7.5 | ✅ Security headers, HTTPS redirect, restricted CORS methods/headers | `SEC-6`, `SEC-9` | S |
+| 7.6 | ✅ Catch-all JSON error handler (500s return `{detail,code,request_id}`) + request IDs | `API-9`, `API-12` | S |
+| 7.7 | ✅ `/health` split into liveness + readiness (`SELECT 1`, 503 on failure) | `API-11` | S |
+| 7.8 | ✅ App `Dockerfile` (multi-stage, non-root, healthcheck), pinned deps, app + scheduler services in compose | `OPS-3`, `OPS-4` | M |
+| 7.9 | ✅ Scheduler for `expire_holds` (compose sidecar, also in-process) | `OPS-8` | S |
+| 7.10 | ✅ Structured JSON logging + optional Sentry error tracking | `OPS-7` | M |
+| 7.11 | ✅ `.env` resolved to an absolute path (CWD-independent) | `OPS-1` | S |
+| 7.12 | ✅ Backup/restore/rollback runbook + `scripts/backup.sh`/`restore.sh` | `OPS-9` | S |
+| 7.13 | ✅ OpenAPI artifact at `docs/openapi.json` for the frontend typed client | `CI.md` §7 | S |
 
 ---
 
