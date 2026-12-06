@@ -35,7 +35,7 @@ one developer, frontend only unless stated; *S* ≤ ½ day, *M* 1–3 days, *L* 
 
 ---
 
-## Phase 1 — Public catalogue & discovery (*M*) ✅ Phase 1.1 complete
+## Phase 1 — Public catalogue & discovery (*M*) ✅ COMPLETE
 
 User-visible: homepage, equipment list, item detail, availability calendar, WhatsApp button.
 
