@@ -7,6 +7,7 @@ import PackagesIndex from './routes/packages/index'
 import BookingForm from './routes/book'
 import Lookup from './routes/lookup'
 import Transport from './routes/transport'
+import AdminLayout from './components/admin/AdminLayout'
 import AdminLogin from './routes/admin/login'
 import AdminDashboard from './routes/admin/dashboard'
 import AdminBookings from './routes/admin/bookings'
@@ -61,43 +62,17 @@ export default function App() {
     },
     {
       path: '/admin',
-      Component: AdminDashboard,
-
-    },
-    {
-      path: '/admin/bookings',
-      Component: AdminBookings,
-
-    },
-    {
-      path: '/admin/equipment',
-      Component: AdminEquipment,
-
-    },
-    {
-      path: '/admin/packages',
-      Component: AdminPackages,
-
-    },
-    {
-      path: '/admin/offers',
-      Component: AdminOffers,
-
-    },
-    {
-      path: '/admin/transport',
-      Component: AdminTransport,
-
-    },
-    {
-      path: '/admin/settings',
-      Component: AdminSettings,
-
-    },
-    {
-      path: '/admin/team',
-      Component: AdminTeam,
-
+      Component: AdminLayout,
+      children: [
+        { index: true, Component: AdminDashboard },
+        { path: 'bookings', Component: AdminBookings },
+        { path: 'equipment', Component: AdminEquipment },
+        { path: 'packages', Component: AdminPackages },
+        { path: 'offers', Component: AdminOffers },
+        { path: 'transport', Component: AdminTransport },
+        { path: 'settings', Component: AdminSettings },
+        { path: 'team', Component: AdminTeam },
+      ],
     },
   ])
 

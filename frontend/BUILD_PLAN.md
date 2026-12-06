@@ -6,17 +6,26 @@ one developer, frontend only unless stated; *S* ≤ ½ day, *M* 1–3 days, *L* 
 
 ---
 
+## Status overview
+
+| Phase | Status |
+|---|---|
+| 0 — Infrastructure & foundation | ✅ Complete |
+| 1 — Public catalogue & discovery | ✅ Complete |
+| 2 — Booking flow (quote → create) | ✅ Complete (merged in PR #11) |
+| 3 — Admin panel (cookie auth + CSRF) | ✅ Complete |
+| 4 — Customer self-service & polish | ⬜ Not started |
+| 5 — OpenAPI artifact & deployment prep | ⬜ Not started |
+
 ## Immediate next actions
 
-1. **Install the stack** (Phase 0): Vite + React + TS + Tailwind + TanStack Query + Formik/ZHR + Zod.
-2. **Proxies & dev setup**: Vite proxy → `http://localhost:8000`; env vars; test auth flow.
-3. **Public catalogue first**: `GET /equipment` list + item detail + availability calendar. This
-   yields the quickest visible win and validates pagination + money numbers + dates.
-4. **Booking flow** (quote → create) — the core interactive path that validates the end-to-end
-   data contract (lists, money, dates, idempotency, CSRF, auth).
-5. **Admin panel** — guarded by cookie auth + CSRF; CRUD for equipment/packages/offers; dashboard.
-6. **Customer self-service**: lookup / cancel / reschedule.
-7. **Polish & hardening**: error boundaries, offline-ish skeletons, Sentry integration, Lighthouse.
+1. ~~Install the stack (Phase 0)~~ ✅
+2. ~~Proxies & dev setup~~ ✅
+3. ~~Public catalogue (list, detail, availability calendar, homepage)~~ ✅
+4. ~~Booking flow (quote → create → lookup/cancel/reschedule)~~ ✅
+5. ~~Admin panel — cookie auth + CSRF, dashboard, CRUD, bookings and payments~~ ✅
+6. **Polish & hardening**: error boundaries, skeletons, Sentry, Lighthouse. ← **current**
+7. **OpenAPI artifact & deployment prep**.
 
 ---
 
@@ -72,25 +81,25 @@ User-visible: `/book` page; the core interactive path.
 
 ---
 
-## Phase 3 — Admin panel (cookie auth + CSRF) (*L*)
+## Phase 3 — Admin panel (cookie auth + CSRF) (*L*) ✅ COMPLETE
 
 Admin-visible: login, dashboard, CRUD for all resources.
 
-| Task | Effort |
-|---|---|
-| 3.1 Admin login: `POST /auth/login` → store `pp_csrf` cookie + `csrf_token` in state. Use Axios `withCredentials: true`. | M |
-| 3.2 CSRF interceptor: add `X-CSRF-Token` header for all non-GET writes; read readable `pp_csrf` cookie. | S |
-| 3.3 Dashboard: `GET /admin/dashboard` → counts, recent bookings, revenue summary. | S |
-| 3.4 Admin CRUD for equipment (create/edit/delete, with stock guard `409 stock_below_holds`). | M |
-| 3.5 Admin CRUD for packages (create/edit/delete, bookable validation). | M |
-| 3.6 Admin CRUD for offers (create/edit/delete, date windows, cap/min spend). | M |
-| 3.7 Admin settings: `GET /admin/settings` (all keys) + `PATCH /admin/settings/{key}` (whitelist + validation). Handle `payment_provider` switch (`pay_on_delivery` ↔ `mpesa`). | M |
-| 3.8 Admin: `GET /admin/bookings` with filters, search, pagination. | M |
-| 3.9 Admin: `GET /admin/bookings/:id` + payments + status history → approve/reject/cancel/complete. | M |
-| 3.10 Admin: pay-on-delivery collection `POST /admin/bookings/:id/payments/pay-on-delivery` (omit amount to settle balance; partial amounts allowed). | M |
-| 3.11 Admin: refund `POST /admin/bookings/:id/payments/:payment_id/refund` (full/partial). | M |
-| 3.12 Admin: M-Pesa prompts `POST /admin/bookings/:id/payments/mpesa` (needs MPESA settings configured). | L |
-| 3.13 Admin: integrity check `GET /admin/system/integrity`. | S |
+| Task | Status | Effort |
+|---|---|---|
+| 3.1 Admin login: `POST /auth/login` → store `pp_csrf` cookie + `csrf_token` in state. Use Axios `withCredentials: true`. | ✅ | M |
+| 3.2 CSRF interceptor: add `X-CSRF-Token` header for all non-GET writes; read readable `pp_csrf` cookie. | ✅ | S |
+| 3.3 Dashboard: `GET /admin/dashboard` → counts, recent bookings, revenue summary. | ✅ | S |
+| 3.4 Admin CRUD for equipment (create/edit/delete, with stock guard `409 stock_below_holds`). | ✅ | M |
+| 3.5 Admin CRUD for packages (create/edit/delete, bookable validation). | ✅ | M |
+| 3.6 Admin CRUD for offers (create/edit/delete, date windows, cap/min spend). | ✅ | M |
+| 3.7 Admin settings: `GET /admin/settings` (all keys) + `PATCH /admin/settings` (multi-key body, whitelist + validation) + blackout dates. Handle `payment_provider` switch (`pay_on_delivery` ↔ `mpesa`). | ✅ | M |
+| 3.8 Admin: `GET /admin/bookings` with filters, search, pagination. | ✅ | M |
+| 3.9 Admin: `GET /admin/bookings/:id` + payments + status history → approve/reject/cancel/complete. | ✅ | M |
+| 3.10 Admin: pay-on-delivery collection `POST /admin/bookings/:id/payments/pay-on-delivery` (omit amount to settle balance; partial amounts allowed). | ✅ | M |
+| 3.11 Admin: refund `POST /admin/bookings/:id/payments/:payment_id/refund` (full/partial). | ✅ | M |
+| 3.12 Admin: M-Pesa prompts `POST /admin/bookings/:id/payments/mpesa` (needs MPESA settings configured). | ✅ | L |
+| 3.13 Admin: integrity check `GET /admin/system/integrity`. | ✅ | S |
 
 **Acceptance**: an owner can log in via cookie + CSRF, create/edit equipment/packages/offers, manage
 bookings (approve/reject/cancel/complete), collect pay-on-delivery payments, and issue refunds.
