@@ -86,6 +86,74 @@ def test_payment_retries_with_an_idempotency_key_record_once(client, paid_setup)
     assert other.status_code == 422 and other.json()["code"] == "idempotency_mismatch"
 
 
+# ------------------------------------------------------------------ pay-on-delivery (simulated)
+def collect(client, s, **body):
+    return client.post(f"{API}/admin/bookings/{s['bid']}/payments/pay-on-delivery", headers=s["h"], json=body)
+
+
+def test_pay_on_delivery_settles_the_balance_when_items_are_handed_over(client, paid_setup):
+    s = paid_setup
+    r = collect(client, s)
+    assert r.status_code == 201
+    body = r.json()
+    assert body["payment_status"] == "paid" and body["balance"] == 0
+    p = body["payments"][0]
+    assert p["provider"] == "pay_on_delivery" and p["method"] == "cash"
+    assert p["status"] == "confirmed" and p["received_at"] and p["recorded_by"]
+
+
+def test_pay_on_delivery_supports_partial_payment_and_never_overpays(client, paid_setup):
+    s = paid_setup
+    r = collect(client, s, amount=500, method="mpesa", reference="POD-1")
+    assert r.status_code == 201 and r.json()["payment_status"] == "partial" and r.json()["balance"] == 1500
+    over = collect(client, s, amount=2000)
+    assert over.status_code == 422 and over.json()["code"] == "overpayment"
+    assert collect(client, s, amount=1500).json()["payment_status"] == "paid"
+    already = collect(client, s)
+    assert already.status_code == 409 and already.json()["code"] == "already_paid"
+
+
+def test_pay_on_delivery_retries_with_an_idempotency_key_record_once(client, paid_setup):
+    s = paid_setup
+    headers = {**s["h"], "Idempotency-Key": "pod-key-00001"}
+    first = client.post(f"{API}/admin/bookings/{s['bid']}/payments/pay-on-delivery", headers=headers, json={})
+    again = client.post(f"{API}/admin/bookings/{s['bid']}/payments/pay-on-delivery", headers=headers, json={})
+    assert first.status_code == again.status_code == 201 and len(again.json()["payments"]) == 1
+    other = client.post(
+        f"{API}/admin/bookings/{s['bid']}/payments/pay-on-delivery",
+        headers=headers,
+        json={"amount": 100},
+    )
+    assert other.status_code == 422 and other.json()["code"] == "idempotency_mismatch"
+
+
+def test_voided_payments_are_not_counted_as_revenue(client, paid_setup):
+    s = paid_setup
+    p = collect(client, s, amount=500).json()["payments"][0]
+    assert client.get(f"{API}/admin/dashboard", headers=s["h"]).json()["revenue_this_month"] == 500
+    client.post(f"{API}/admin/bookings/{s['bid']}/payments/{p['id']}/void", headers=s["h"], json={"reason": "refund"})
+    assert client.get(f"{API}/admin/dashboard", headers=s["h"]).json()["revenue_this_month"] == 0
+
+
+def test_voiding_a_payment_keeps_its_original_note(client, paid_setup):
+    s = paid_setup
+    p = collect(client, s, amount=500, note="cash from Jane").json()["payments"][0]
+    r = client.post(
+        f"{API}/admin/bookings/{s['bid']}/payments/{p['id']}/void", headers=s["h"], json={"reason": "refunded"}
+    )
+    note = r.json()["payments"][0]["note"]
+    assert "cash from Jane" in note and "Voided by" in note and "refunded" in note
+
+
+def test_payment_provider_defaults_to_pay_on_delivery_and_is_editable(client, admin_headers):
+    assert client.get(f"{API}/settings").json()["payment_provider"] == "pay_on_delivery"
+    saved = client.patch(f"{API}/admin/settings", headers=admin_headers, json={"payment_provider": "mpesa"})
+    assert saved.status_code == 200 and saved.json()["payment_provider"] == "mpesa"
+    assert client.patch(
+        f"{API}/admin/settings", headers=admin_headers, json={"payment_provider": "bitcoin"}
+    ).json()["code"] == "invalid_setting"
+
+
 def test_no_payments_on_rejected_requests(client, admin_headers):
     eq = make_equipment(client, admin_headers)
     bid = booking_id(client, admin_headers, book(client, eq["id"], 1).json()["reference"])

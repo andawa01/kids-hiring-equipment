@@ -20,7 +20,9 @@ PUBLIC_KEYS = [
     "tiktok_url",
     "mpesa_paybill",
     "mpesa_account_name",
+    "payment_provider",
 ]
+PAYMENT_PROVIDERS = ("pay_on_delivery", "mpesa")
 PRIVATE_KEYS = [
     "hold_minutes",
     "owner_notification_email",
@@ -41,6 +43,7 @@ DEFAULTS = {
     "cancel_cutoff_hours": str(env.cancel_cutoff_hours),
     "tax_percent": str(env.tax_percent),
     "deposit_percent": "0",
+    "payment_provider": "pay_on_delivery",
 }
 # (minimum, maximum) accepted for numeric settings
 NUMERIC_LIMITS = {

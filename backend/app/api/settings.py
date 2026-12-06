@@ -77,6 +77,12 @@ def admin_put(values: dict[str, str], admin: AdminDep, db: DbDep):
                 422,
                 "invalid_setting",
             )
+        if key == "payment_provider" and value not in site_settings.PAYMENT_PROVIDERS:
+            raise DomainError(
+                f"'payment_provider' must be one of {', '.join(site_settings.PAYMENT_PROVIDERS)}.",
+                422,
+                "invalid_setting",
+            )
     before = _all(db)
     site_settings.set_many(db, values)
     audit.add(db, admin, "update", "settings", None, before={k: before[k] for k in values}, after=values)

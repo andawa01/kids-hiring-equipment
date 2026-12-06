@@ -127,13 +127,13 @@ can reply within the same session; no unauthenticated user can read another thre
 
 | # | Task | Refs | Effort |
 |---|---|---|---|
-| 6.1 | Extend `payments`: status, provider, provider reference (unique), idempotency key, reconciliation fields | `DB-7` | M |
-| 6.2 | Choose the provider (M-Pesa STK push vs pay-on-delivery) — decision §4.4 | — | — |
-| 6.3 | Deposit / balance model on the booking; paid vs unpaid state in admin | `BOOK-11` | M |
-| 6.4 | Provider callback endpoint (signature verification, idempotent, replay-safe) | `BOOK-11` | M |
-| 6.5 | Email notifications: booking requested/approved/rejected, hold expiring | — | M |
-| 6.6 | Refunds/cancellations reconcile against payments | — | M |
-| 6.7 | Tests: callback replay, partial payment, currency rounding, refund | `TEST-2` | M |
+| 6.1 | ✅ `payments` already carries status, provider, reference, idempotency key, callback and reconciliation fields | `DB-7` | M |
+| 6.2 | ✅ **Pay-on-delivery selected** for launch; the simulated collection path is admin-only (`POST /admin/bookings/{id}/payments/pay-on-delivery`), and `payment_provider` is public/editable | — | — |
+| 6.3 | ✅ `amount_paid`, `balance` and `payment_status` (unpaid/partial/paid) are on every booking and admin list; deposits work as partial payments | `BOOK-11` | M |
+| 6.4 | ✅ M-Pesa callback is signature-secret-protected, idempotent and replay-safe; pay-on-delivery needs no provider callback and is simulated by 6.2 | `BOOK-11` | M |
+| 6.5 | 🟡 Requested/approved/rejected emails exist; the hold-expiring email is still to add | — | M |
+| 6.6 | 🟡 Voiding a payment restores the balance and voided rows no longer count as revenue; a dedicated refund/partial-refund workflow is still to add | — | M |
+| 6.7 | 🟡 Callback replay, partial payment, idempotency, rounding and void/revenue tests exist; a refund test waits on 6.6 | `TEST-2` | M |
 
 ---
 

@@ -36,4 +36,4 @@ Set as environment variables or in `backend/.env`. `ENVIRONMENT=prod` makes the 
 | `MPESA_ENV`, `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_CALLBACK_BASE_URL`, `MPESA_CALLBACK_SECRET` | empty | all six needed to enable STK push; start with `sandbox` |
 | `LOG_LEVEL`, `LOG_JSON`, `SENTRY_DSN` | INFO, true, empty | JSON logs for log tools; Sentry optional |
 
-Owner-editable in the app (`PATCH /admin/settings`): contact details and social links, `hold_minutes`, `min_lead_hours`, `max_advance_days`, `cancel_cutoff_hours`, `tax_percent`, `deposit_percent`, `owner_notification_email`.
+Owner-editable in the app (`PATCH /admin/settings`): contact details and social links, `hold_minutes`, `min_lead_hours`, `max_advance_days`, `cancel_cutoff_hours`, `tax_percent`, `deposit_percent`, `owner_notification_email`, `payment_provider` (`pay_on_delivery` by default, or `mpesa` once configured).

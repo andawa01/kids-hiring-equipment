@@ -13,7 +13,7 @@ from app.core.errors import Conflict, DomainError, NotFound
 from app.core.timeutil import as_utc, utcnow
 from app.models.admin import Admin
 from app.models.booking import Booking, BookingStatus, Payment, PaymentMethod, PaymentStatus
-from app.schemas.booking import PaymentIn
+from app.schemas.booking import PaymentIn, PayOnDeliveryIn
 from app.services import mpesa
 from app.services.bookings import _lock_booking
 
@@ -27,7 +27,12 @@ def _check_payable(booking: Booking) -> None:
 
 
 def record_manual_payment(
-    db: Session, booking_id: int, data: PaymentIn, admin: Admin, idempotency_key: str | None = None
+    db: Session,
+    booking_id: int,
+    data: PaymentIn,
+    admin: Admin,
+    idempotency_key: str | None = None,
+    provider: str = "manual",
 ) -> Booking:
     booking = _lock_booking(db, booking_id)
     _check_payable(booking)
@@ -52,7 +57,7 @@ def record_manual_payment(
                     currency=booking.currency,
                     method=data.method,
                     status=PaymentStatus.CONFIRMED,
-                    provider="manual",
+                    provider=provider,
                     reference=ref,
                     note=data.note,
                     recorded_by=admin.email,
@@ -76,9 +81,50 @@ def void_payment(db: Session, booking_id: int, payment_id: int, admin: Admin, re
         raise DomainError(f"A {payment.status.value} payment cannot be voided.", 409, "bad_status")
     payment.status = PaymentStatus.VOIDED
     note_suffix = f"Voided by {admin.email}: {reason or 'no reason given'}"
-    payment.note = (payment.note + " | ") if payment.note else "" + note_suffix
+    payment.note = f"{payment.note} | {note_suffix}" if payment.note else note_suffix
     db.commit()
     return booking
+
+
+def record_pay_on_delivery(
+    db: Session,
+    booking_id: int,
+    data: PayOnDeliveryIn,
+    admin: Admin,
+    idempotency_key: str | None = None,
+) -> Booking:
+    """Simulate collecting a pay-on-delivery payment when the items are handed over.
+
+    Nothing is recorded at booking time, so the booking stays unpaid until the owner/delivery
+    person confirms the cash (or other offline method) was received.
+    """
+    booking = _lock_booking(db, booking_id)
+    _check_payable(booking)
+    if idempotency_key:
+        earlier = db.execute(select(Payment).where(Payment.idempotency_key == idempotency_key)).scalars().first()
+        if earlier is not None:
+            if earlier.booking_id != booking.id or earlier.provider != "pay_on_delivery" or (
+                data.amount is not None and earlier.amount != data.amount
+            ):
+                raise DomainError(
+                    "This Idempotency-Key was already used for a different payment.", 422, "idempotency_mismatch"
+                )
+            return booking  # safe retry: nothing is recorded twice
+    due = booking.balance
+    if due <= 0:
+        raise DomainError("This booking is already fully paid.", 409, "already_paid")
+    amount = due if data.amount is None else data.amount
+    if amount > due:
+        raise DomainError(
+            f"That is more than the balance due ({booking.currency} {due:,.2f}).", 422, "overpayment"
+        )
+    payment = PaymentIn(
+        amount=amount,
+        method=data.method,
+        reference=data.reference,
+        note=data.note or "Collected on delivery/pickup.",
+    )
+    return record_manual_payment(db, booking_id, payment, admin, idempotency_key, provider="pay_on_delivery")
 
 
 # ------------------------------------------------------------------------------------------ M-Pesa

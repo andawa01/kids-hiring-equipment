@@ -28,6 +28,7 @@ from app.schemas.booking import (
     PaymentIn,
     PaymentOut,
     PaymentStartedOut,
+    PayOnDeliveryIn,
     QuoteOut,
     QuoteRequest,
     RescheduleIn,
@@ -318,6 +319,29 @@ def add_payment(booking_id: int, body: PaymentIn, admin: AdminDep, db: DbDep, id
         "booking",
         booking.id,
         after={"amount": str(body.amount), "method": body.method.value, "reference": body.reference},
+    )
+    db.commit()
+    return booking
+
+
+@admin_router.post(
+    "/bookings/{booking_id}/payments/pay-on-delivery",
+    response_model=BookingAdminOut,
+    status_code=201,
+    summary="Simulate collecting a pay-on-delivery payment (omit amount to settle the balance)",
+)
+def pay_on_delivery(
+    booking_id: int, body: PayOnDeliveryIn, admin: AdminDep, db: DbDep, idempotency_key: IdemKey = None
+):
+    booking = payments.record_pay_on_delivery(db, booking_id, body, admin, idempotency_key)
+    payment = booking.payments[-1]
+    audit.add(
+        db,
+        admin,
+        "payment_recorded",
+        "booking",
+        booking.id,
+        after={"amount": str(payment.amount), "method": payment.method.value, "provider": payment.provider},
     )
     db.commit()
     return booking

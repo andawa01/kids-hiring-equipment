@@ -234,6 +234,15 @@ class PaymentIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+class PayOnDeliveryIn(BaseModel):
+    """Simulated pay-on-delivery collection. Omit `amount` to settle the whole balance."""
+
+    amount: Money | None = Field(default=None, gt=0)
+    method: PaymentMethod = Field(default=PaymentMethod.CASH, description="how the money was handed over")
+    reference: str | None = Field(default=None, max_length=80, description="receipt / reference (optional; must be unique)")  # noqa: E501
+    note: str | None = Field(default=None, max_length=500)
+
+
 class VoidIn(BaseModel):
     reason: str | None = Field(default=None, max_length=300)
 
