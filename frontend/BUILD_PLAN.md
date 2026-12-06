@@ -20,33 +20,33 @@ one developer, frontend only unless stated; *S* ≤ ½ day, *M* 1–3 days, *L* 
 
 ---
 
-## Phase 0 — Infrastructure & foundation (*M*)
+## Phase 0 — Infrastructure & foundation (*M*) ✅ COMPLETE
 
-| Task | Effort | What it enables |
-|---|---|---|
-| 0.1 Install Vite + React + TypeScript + Tailwind CSS | S | Project scaffolding, dev server, production build |
-| 0.2 Install TanStack Query, React Hook Form, Zod | S | Server-state caching + form validation + schema enforcement |
-| 0.3 Install Axios + interceptors (CSRF, request_id) | S | HTTP client with cookie auth support |
-| 0.4 Set up env vars, Vite proxy to backend (`/api` → `http://localhost:8000`) | S | Local dev flow |
-| 0.5 Write `lib/money.ts`, `lib/dates.ts`, `lib/idempotency.ts` helpers | S | Money formatting, inclusive-date arithmetic, key generation |
-| 0.6 Write `api/client.ts` with interceptors (CSRF, request_id, error normalisation) | S | Single Axios instance used everywhere |
-| 0.7 Write `stores/auth.ts` (Zustand) + `stores/booking.ts` | S | Admin session + draft booking persistence across refreshes |
-| 0.8 Run `pnpm install` / `npm install`, verify `npm run dev` starts | S | Team can run the app locally |
+| Task | Status | Effort | What it enables |
+|---|---|---|---|
+| 0.1 Install Vite + React + TypeScript + Tailwind CSS | ✅ | S | Project scaffolding, dev server, production build |
+| 0.2 Install TanStack Query, React Hook Form, Zod | ✅ | S | Server-state caching + form validation + schema enforcement |
+| 0.3 Install Axios + interceptors (CSRF, request_id) | ✅ | S | HTTP client with cookie auth support |
+| 0.4 Set up env vars, Vite proxy to backend (`/api` → `http://localhost:8000`) | ✅ | S | Local dev flow |
+| 0.5 Write `lib/money.ts`, `lib/dates.ts`, `lib/idempotency.ts` helpers | ✅ | S | Money formatting, inclusive-date arithmetic, key generation |
+| 0.6 Write `api/client.ts` with interceptors (CSRF, request_id, error normalisation) | ✅ | S | Single Axios instance used everywhere |
+| 0.7 Write `stores/auth.ts` (Zustand) + `stores/booking.ts` | ✅ | S | Admin session + draft booking persistence across refreshes |
+| 0.8 Run `npm install`, verify `npm run dev` starts | ✅ | S | Team can run the app locally |
 
 ---
 
-## Phase 1 — Public catalogue & discovery (*M*)
+## Phase 1 — Public catalogue & discovery (*M*) ✅ Phase 1.1 complete
 
 User-visible: homepage, equipment list, item detail, availability calendar, WhatsApp button.
 
-| Task | Effort |
-|---|---|
-| 1.1 `GET /equipment` list with pagination, search (`q`), filter (`category`), sort (`sort`), price range (`min_price`/`max_price`) | M |
-| 1.2 `GET /equipment/:id` + `GET /equipment/:id/whatsapp-link` + availability calendar component | M |
-| 1.3 `GET /equipment/categories` for filter dropdown | S |
-| 1.4 ETag caching on catalogue GETs (`If-None-Match` / 304) | S |
-| 1.5 Homepage: hero + featured equipment grid + packages by age tier | M |
-| 1.6 WhatsApp chat button visible only when `whatsapp_link !== ""` | S |
+| Task | Status | Effort |
+|---|---|---|
+| 1.1 `GET /equipment` list with pagination, search (`q`), filter (`category`), sort (`sort`), price range (`min_price`/`max_price`) | ✅ | M |
+| 1.2 `GET /equipment/:id` + `GET /equipment/:id/whatsapp-link` + availability calendar component | ⬜ | M |
+| 1.3 `GET /equipment/categories` for filter dropdown | ⬜ | S |
+| 1.4 ETag caching on catalogue GETs (`If-None-Match` / 304) | ⬜ | S |
+| 1.5 Homepage: hero + featured equipment grid + packages by age tier | ⬜ | M |
+| 1.6 WhatsApp chat button visible only when `whatsapp_link !== ""` | ⬜ | S |
 
 **Acceptance**: a visitor can browse the catalogue, open an item’s detail page, see the day-by-day
 availability calendar, and click a ready-to-open `wa.me` link when the owner has configured a number.
