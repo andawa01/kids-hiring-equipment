@@ -4149,6 +4149,147 @@
           }
         }
       }
+    },
+    "/api/v1/admin/bookings/{booking_id}/payments/pay-on-delivery": {
+      "post": {
+        "tags": [
+          "admin: bookings"
+        ],
+        "summary": "Simulate collecting a pay-on-delivery payment (omit amount to settle the balance)",
+        "operationId": "pay_on_delivery_api_v1_admin_bookings__booking_id__payments_pay_on_delivery_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "booking_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Booking Id"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. Send a unique value so retries never create duplicates.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Optional. Send a unique value so retries never create duplicates."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayOnDeliveryIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingAdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/bookings/{booking_id}/payments/{payment_id}/refund": {
+      "post": {
+        "tags": [
+          "admin: bookings"
+        ],
+        "summary": "Refund all or part of a confirmed payment",
+        "operationId": "refund_payment_api_v1_admin_bookings__booking_id__payments__payment_id__refund_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "booking_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Booking Id"
+            }
+          },
+          {
+            "name": "payment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Payment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingAdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4597,6 +4738,14 @@
             "type": "number",
             "title": "Balance"
           },
+          "refunded_amount": {
+            "type": "number",
+            "title": "Refunded Amount"
+          },
+          "refundable_amount": {
+            "type": "number",
+            "title": "Refundable Amount"
+          },
           "payment_status": {
             "type": "string",
             "title": "Payment Status"
@@ -4689,6 +4838,8 @@
           "total_amount",
           "amount_paid",
           "balance",
+          "refunded_amount",
+          "refundable_amount",
           "payment_status",
           "reschedule_count",
           "created_at",
@@ -5090,6 +5241,14 @@
             "type": "number",
             "title": "Balance"
           },
+          "refunded_amount": {
+            "type": "number",
+            "title": "Refunded Amount"
+          },
+          "refundable_amount": {
+            "type": "number",
+            "title": "Refundable Amount"
+          },
           "payment_status": {
             "type": "string",
             "title": "Payment Status"
@@ -5124,6 +5283,8 @@
           "total_amount",
           "amount_paid",
           "balance",
+          "refunded_amount",
+          "refundable_amount",
           "payment_status",
           "reschedule_count",
           "created_at"
@@ -7184,6 +7345,26 @@
             ],
             "title": "Failure Reason"
           },
+          "refunded_amount": {
+            "type": "number",
+            "title": "Refunded Amount"
+          },
+          "refundable_amount": {
+            "type": "number",
+            "title": "Refundable Amount"
+          },
+          "refunded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refunded At"
+          },
           "recorded_by": {
             "type": "string",
             "title": "Recorded By"
@@ -7218,6 +7399,9 @@
           "phone",
           "note",
           "failure_reason",
+          "refunded_amount",
+          "refundable_amount",
+          "refunded_at",
           "recorded_by",
           "received_at",
           "created_at"
@@ -7940,6 +8124,92 @@
           "available_units"
         ],
         "title": "PackageAvailabilityDay"
+      },
+      "PayOnDeliveryIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PaymentMethod",
+            "description": "how the money was handed over",
+            "default": "cash"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "receipt / reference (optional; must be unique)"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "PayOnDeliveryIn",
+        "description": "Simulated pay-on-delivery collection. Omit `amount` to settle the whole balance."
+      },
+      "RefundIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "RefundIn",
+        "description": "Refund all or part of a confirmed payment. Omit `amount` to refund what is left."
       }
     },
     "securitySchemes": {

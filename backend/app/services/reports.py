@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.timeutil import today_local, utcnow
-from app.models.booking import Booking, BookingStatus, Payment
+from app.models.booking import Booking, BookingStatus, Payment, PaymentStatus
 from app.models.catalog import Equipment
 from app.services.availability import item_demand
 
@@ -43,7 +43,9 @@ def dashboard(db: Session) -> dict:
 
     month_start = utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     revenue = db.execute(
-        select(func.coalesce(func.sum(Payment.amount), 0)).where(Payment.received_at >= month_start)
+        select(func.coalesce(func.sum(Payment.amount - Payment.refunded_amount), 0)).where(
+            Payment.status == PaymentStatus.CONFIRMED, Payment.received_at >= month_start
+        )
     ).scalar_one()
 
     active = (

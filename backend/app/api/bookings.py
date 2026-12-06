@@ -28,8 +28,10 @@ from app.schemas.booking import (
     PaymentIn,
     PaymentOut,
     PaymentStartedOut,
+    PayOnDeliveryIn,
     QuoteOut,
     QuoteRequest,
+    RefundIn,
     RescheduleIn,
     VoidIn,
 )
@@ -324,6 +326,29 @@ def add_payment(booking_id: int, body: PaymentIn, admin: AdminDep, db: DbDep, id
 
 
 @admin_router.post(
+    "/bookings/{booking_id}/payments/pay-on-delivery",
+    response_model=BookingAdminOut,
+    status_code=201,
+    summary="Simulate collecting a pay-on-delivery payment (omit amount to settle the balance)",
+)
+def pay_on_delivery(
+    booking_id: int, body: PayOnDeliveryIn, admin: AdminDep, db: DbDep, idempotency_key: IdemKey = None
+):
+    booking = payments.record_pay_on_delivery(db, booking_id, body, admin, idempotency_key)
+    payment = booking.payments[-1]
+    audit.add(
+        db,
+        admin,
+        "payment_recorded",
+        "booking",
+        booking.id,
+        after={"amount": str(payment.amount), "method": payment.method.value, "provider": payment.provider},
+    )
+    db.commit()
+    return booking
+
+
+@admin_router.post(
     "/bookings/{booking_id}/payments/{payment_id}/void",
     response_model=BookingAdminOut,
     summary="Cancel a payment that was recorded by mistake",
@@ -333,6 +358,25 @@ def void_payment(booking_id: int, payment_id: int, body: VoidIn, admin: AdminDep
     audit.add(
         db, admin, "payment_voided", "booking", booking.id,
         after={"payment_id": payment_id, "reason": body.reason}
+    )
+    db.commit()
+    return booking
+
+
+@admin_router.post(
+    "/bookings/{booking_id}/payments/{payment_id}/refund",
+    response_model=BookingAdminOut,
+    summary="Refund all or part of a confirmed payment",
+)
+def refund_payment(booking_id: int, payment_id: int, body: RefundIn, admin: AdminDep, db: DbDep):
+    booking, amount = payments.refund_payment(db, booking_id, payment_id, body, admin)
+    audit.add(
+        db,
+        admin,
+        "payment_refunded",
+        "booking",
+        booking.id,
+        after={"payment_id": payment_id, "amount": str(amount), "reason": body.reason},
     )
     db.commit()
     return booking

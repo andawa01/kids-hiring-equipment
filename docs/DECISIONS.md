@@ -4,7 +4,7 @@
 |---|---|---|
 | A | WhatsApp chat button at launch | `GET /settings` returns `whatsapp_link`; built-in chat stays a later phase |
 | B | Customers request, owner approves | implemented (pending → approved/rejected); the owner can approve a lapsed request on purpose with `override` |
-| C | Deposits | payments are recorded manually **and** M-Pesa STK push is available (needs the `MPESA_*` settings; test in the Daraja sandbox first). `deposit_percent` is a stored setting for the website to use |
+| C | Payments/deposits | **Pay on delivery is the launch option** (`payment_provider`, default `pay_on_delivery`), simulated in this build by the admin-only `POST /admin/bookings/{id}/payments/pay-on-delivery` collection endpoint. No card or phone prompt is needed; the balance is recorded when the items are handed over. Refunds are recorded per payment, fully or partially. M-Pesa STK push remains available as an optional later provider (needs the `MPESA_*` settings; test in the Daraja sandbox first). `deposit_percent` is a stored setting for the website to use |
 | D | Transport | arranged separately (contacts with tap-to-call); no delivery fee is added to totals |
 | E | Domain/hosting in the owner's name | deployment task (see `docs/DEPLOYMENT.md`) |
 | F | Hold time | 2 hours, editable (`hold_minutes`, minimum 5) |

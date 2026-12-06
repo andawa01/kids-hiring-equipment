@@ -43,6 +43,32 @@ curl -X POST $API/bookings/cancel     -d '{"reference":"...","phone":"...","reas
 curl -X POST $API/bookings/pay/mpesa  -d '{"reference":"...","phone":"..."}' -H 'Content-Type: application/json'                         # needs M-Pesa configured
 ```
 
+## Pay on delivery (launch option)
+`GET /settings` exposes `payment_provider`; the default is `pay_on_delivery`. Nothing is charged online:
+the booking stays `unpaid` until the owner or delivery person collects the money on hand-over. Record it
+from the admin area (omit `amount` to settle the whole balance; partial amounts are allowed):
+```bash
+curl -X POST $API/admin/bookings/12/payments/pay-on-delivery \
+  -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
+  -d '{"amount":1500,"method":"cash","reference":"POD-12"}'
+# -> BookingAdminOut with payment_status "partial" or "paid", balance, and a confirmed payment row
+```
+This endpoint is the **simulated** collection path for the pay-on-delivery provider. It is admin-only, so
+it cannot be used by a stranger to mark a booking paid. Send an `Idempotency-Key` to make a retry safe.
+The owner can switch `payment_provider` to `mpesa` later from `PATCH /admin/settings` once M-Pesa is configured.
+
+Refunds are recorded against the payment, not the booking. Omit `amount` to refund whatever is left;
+partial refunds can be repeated. Booking totals expose `refunded_amount`, `refundable_amount` and the
+recomputed `amount_paid`/`balance`:
+```bash
+curl -X POST $API/admin/bookings/12/payments/3/refund \
+  -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
+  -d '{"amount":500,"reason":"damaged slide"}'
+```
+A payment with refunds cannot be voided; record another refund instead. `void` remains for payments
+recorded by mistake. Refund errors are `422 over_refund`, `409 already_refunded`, and `409 has_refunds`
+when a refunded payment is voided.
+
 ## Settings and chat
 `GET /settings` is public and returns the business details, social links and `whatsapp_link`. The owner
 may save the WhatsApp number locally (`0712 345 678`, `712345678`) or with a country code

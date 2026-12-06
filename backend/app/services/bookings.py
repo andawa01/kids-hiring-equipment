@@ -28,7 +28,7 @@ from app.models.booking import Booking, BookingItem, BookingStatus, BookingStatu
 from app.models.misc import BlackoutDate
 from app.models.system import IdempotencyKey
 from app.schemas.booking import BookingCreate
-from app.services import site_settings
+from app.services import notifications, site_settings
 from app.services.availability import booking_demand, ensure_available, set_demand_rows
 from app.services.pricing import build_quote
 
@@ -372,6 +372,7 @@ def expire_stale_holds(db: Session) -> int:
         .unique()
         .all()
     )
+    snapshots = []
     for booking in stale:
         booking.status = BookingStatus.EXPIRED
         _log(
@@ -381,7 +382,10 @@ def expire_stale_holds(db: Session) -> int:
             "system",
             "Hold time ran out before the owner responded.",
         )
+        snapshots.append(notifications.snapshot(booking))
     db.commit()
+    for snap in snapshots:
+        notifications.notify_customer_expired(snap)
     return len(stale)
 
 

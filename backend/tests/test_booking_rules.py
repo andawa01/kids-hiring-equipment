@@ -80,6 +80,28 @@ def test_expired_hold_releases_stock_and_cannot_be_approved(client, admin_header
     assert r.status_code == 409 and r.json()["code"] == "bad_status"
 
 
+def test_expired_hold_notifies_the_customer(client, admin_headers, monkeypatch):
+    from datetime import timedelta
+
+    from app.core.database import SessionLocal
+    from app.core.timeutil import utcnow
+    from app.models import Booking
+    from app.services import notifications
+    from app.services.bookings import expire_stale_holds
+
+    eq = make_equipment(client, admin_headers, units=1)
+    ref = book(client, eq["id"], 1).json()["reference"]
+    sent = []
+    monkeypatch.setattr(notifications, "send_email", lambda to, subject, body: sent.append((to, subject, body)))
+    with SessionLocal() as db:
+        b = db.query(Booking).filter_by(reference=ref).one()
+        b.hold_expires_at = utcnow() - timedelta(minutes=5)
+        db.commit()
+        assert expire_stale_holds(db) == 1
+    assert len(sent) == 1 and sent[0][0] == "jane@example.com"
+    assert "expired" in sent[0][1].lower() and "hold" in sent[0][2].lower()
+
+
 def test_approval_rechecks_availability(client, admin_headers):
     """Owner approves a request whose hold lapsed while someone else was approved first."""
     from datetime import timedelta
