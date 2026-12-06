@@ -98,8 +98,15 @@ offer is edited, and the UI can show "was KES 9,000 → now KES 8,100".
 **Path A — WhatsApp deep link (recommended first).**
 | # | Task | Effort |
 |---|---|---|
-| 5.1 | Verify `site_settings.whatsapp` is populated and formatted (`https://wa.me/254…`) on the public settings response | S |
-| 5.2 | Frontend floating chat button deep-linking with a prefilled message (`?text=`) including the equipment/page name | S (frontend) |
+| 5.1 | ✅ `GET /settings` returns `whatsapp_link` as `https://wa.me/<international digits>`, accepting `0712…`, `712…`, `+254…` (including `+254 0…`) and `00254…` input, rejecting unusable numbers with `422 invalid_setting`, and `""` when unset | S |
+| 5.2 | ⬜ Frontend floating chat button using `GET /equipment/{id}/whatsapp-link` (prefilled `?text=` with the item name); the API side is done, only the button remains in the separate frontend repo | S (frontend) |
+
+**Path A acceptance:** a visitor on an equipment page gets a ready-to-open `wa.me` link with the item name
+prefilled (or `""`, so the button is hidden); the owner replies from WhatsApp. No chat state is stored
+server-side, which is the agreed launch behaviour.
+
+**Path B (in-app chat) is deferred** by decision A in `DECISIONS.md`: WhatsApp at launch, built-in chat later.
+The admin replies from WhatsApp, so no chat tables or inbox endpoints are needed for this phase.
 
 **Path B — in-app chat (only if transcripts are required).**
 | # | Task | Effort |
@@ -111,8 +118,8 @@ offer is edited, and the UI can show "was KES 9,000 → now KES 8,100".
 | 5.7 | Retention/anonymisation job for transcripts | S |
 | 5.8 | New-message notification (email first; no push infrastructure exists) | M |
 
-**Acceptance:** a visitor can start a conversation from an equipment page and an admin can reply within
-the same session; no unauthenticated user can read another thread.
+**Path B acceptance (when built):** a visitor can start a conversation from an equipment page and an admin
+can reply within the same session; no unauthenticated user can read another thread.
 
 ---
 

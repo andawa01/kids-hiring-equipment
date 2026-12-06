@@ -43,6 +43,23 @@ curl -X POST $API/bookings/cancel     -d '{"reference":"...","phone":"...","reas
 curl -X POST $API/bookings/pay/mpesa  -d '{"reference":"...","phone":"..."}' -H 'Content-Type: application/json'                         # needs M-Pesa configured
 ```
 
+## Settings and chat
+`GET /settings` is public and returns the business details, social links and `whatsapp_link`. The owner
+may save the WhatsApp number locally (`0712 345 678`, `712345678`) or with a country code
+(`+254 712 345 678`, `+254 0712 345 678`, `00254 712 345 678`, or another country such as
+`+44 20 7946 0958`). Unusable values are rejected with `422 invalid_setting`. The API always returns the
+link as `https://wa.me/<international digits>` (for example `https://wa.me/254712345678`), or `""` when no
+number is configured.
+For a chat button with the item already mentioned, call the item's endpoint — no client-side encoding needed:
+```bash
+curl "$API/equipment/1/whatsapp-link"
+# -> {"equipment_id":1,"name":"Bouncing Castle",
+#     "message":"Hi PartyPlay, I would like to ask about Bouncing Castle.",
+#     "whatsapp_link":"https://wa.me/254712345678?text=Hi%20PartyPlay%2C%20I%20would%20like..."}
+#    whatsapp_link is "" when no number is configured: hide the button
+```
+For any other page, append `?text=<url-encoded message>` to `whatsapp_link` yourself.
+
 ## Offers
 Offers are applied automatically by `POST /bookings/quote` and `POST /bookings`: the best matching
 line offer (equipment or package) wins, then the best whole-booking offer discounts what is left.

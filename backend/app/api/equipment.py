@@ -17,9 +17,10 @@ from app.schemas.catalog import (
     EquipmentCreate,
     EquipmentOut,
     EquipmentUpdate,
+    WhatsappLinkOut,
 )
 from app.schemas.common import Page
-from app.services import audit
+from app.services import audit, site_settings
 from app.services.availability import (
     calendar_for_equipment,
     calendars_for_equipment,
@@ -150,6 +151,25 @@ def availability(equipment_id: int, db: DbDep, start: date | None = None, end: d
     start, end = resolve_window(start, end)
     days = calendar_for_equipment(db, equipment_id, start, end)
     return {"equipment_id": equipment_id, "days": days, "min_available": min(d["available_units"] for d in days)}
+
+
+@router.get(
+    "/{equipment_id}/whatsapp-link",
+    response_model=WhatsappLinkOut,
+    summary="A WhatsApp chat link with this item's name prefilled, for the page's chat button",
+)
+def whatsapp_link_for_equipment(equipment_id: int, db: DbDep):
+    """`whatsapp_link` is "" when the owner has not set a WhatsApp number, so the button can be hidden."""
+    eq = db.get(Equipment, equipment_id)
+    if eq is None or not eq.is_active:
+        raise NotFound("Equipment not found.")
+    message = f"Hi {site_settings.get(db, 'business_name', 'PartyPlay')}, I would like to ask about {eq.name}."
+    return {
+        "equipment_id": eq.id,
+        "name": eq.name,
+        "message": message,
+        "whatsapp_link": site_settings.whatsapp_chat_link(db, message),
+    }
 
 
 # ------------------------------------------------------------ admin

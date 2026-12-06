@@ -1,6 +1,7 @@
 """Owner-editable settings (social links, phone numbers, booking rules...)."""
 
 import re
+from urllib.parse import quote
 
 from sqlalchemy.orm import Session
 
@@ -94,11 +95,48 @@ def hold_minutes(db: Session) -> int:
     return max(5, get_int(db, "hold_minutes", env.default_hold_minutes))
 
 
+def normalize_whatsapp_number(number: str) -> str:
+    """International digits for wa.me, or "" when the number is missing or unusable.
+
+    The owner may save a Kenyan mobile as 0712 345 678, 712345678, +254 712 345 678,
+    +254 0712 345 678 or 00254 712 345 678; numbers from other countries are accepted
+    when they carry a country code (leading + or 00).
+    """
+    raw = number.strip()
+    digits = re.sub(r"\D", "", raw)
+    if not digits:
+        return ""
+    if raw.startswith("00"):
+        digits = digits[2:]
+    # A trunk 0 after the Kenyan country code (+254 0712...) must not reach wa.me.
+    if len(digits) == 13 and digits.startswith("2540"):
+        digits = "254" + digits[4:]
+    if len(digits) == 10 and digits.startswith("0"):
+        # Only Kenyan mobile prefixes (07xx and 01xx) can drop the trunk 0.
+        digits = "254" + digits[1:] if digits[1] in "17" else ""
+    elif len(digits) == 9 and digits[0] in "17":
+        digits = "254" + digits
+    if not digits or digits.startswith("0") or not 8 <= len(digits) <= 15:
+        return ""
+    return digits
+
+
+def whatsapp_link(number: str) -> str:
+    """A wa.me link, or "" when no usable number is configured."""
+    digits = normalize_whatsapp_number(number)
+    return f"https://wa.me/{digits}" if digits else ""
+
+
+def whatsapp_chat_link(db: Session, message: str) -> str:
+    """The wa.me link with `message` prefilled, or "" when no number is configured."""
+    base = whatsapp_link(get(db, "whatsapp_number"))
+    return f"{base}?text={quote(message, safe='')}" if base else ""
+
+
 def public_view(db: Session) -> dict[str, str]:
     data = get_all(db)
     out = {k: data.get(k, "") for k in PUBLIC_KEYS}
-    digits = re.sub(r"\D", "", out.get("whatsapp_number", ""))
-    out["whatsapp_link"] = f"https://wa.me/{digits}" if digits else ""
+    out["whatsapp_link"] = whatsapp_link(out.get("whatsapp_number", ""))
     out["currency"] = env.currency
     out["cancel_cutoff_hours"] = data.get("cancel_cutoff_hours", "")
     return out
