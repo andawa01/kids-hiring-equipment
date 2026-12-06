@@ -53,19 +53,19 @@ availability calendar, and click a ready-to-open `wa.me` link when the owner has
 
 ---
 
-## Phase 2 — Booking flow (quote → create) (*L*)
+## Phase 2 — Booking flow (quote → create) (*L*) ✅ COMPLETE
 
 User-visible: `/book` page; the core interactive path.
 
 | Task | Effort |
 |---|---|
-| 2.1 Quote endpoint: `POST /bookings/quote { items, start_date, end_date, promo_code? }` — returns price preview. Must expose `{ lines, subtotal, discount_total, tax, total }` as JSON numbers. | M |
-| 2.2 Booking form (customer details: name, phone, email, fulfilment, delivery address). Validation: phone → Kenyan format; date inclusive; total ≤ balance if applicable. | M |
-| 2.3 Generate Idempotency-Key (UUID) once; store in Zustand; send as `Idempotency-Key` header. On success, show reference + hold expiry countdown. On retry with same key, backend returns `200 + Idempotent-Replay: true`. | M |
-| 2.3 POST `/bookings` with the full booking payload. Validate backend response codes: 201 (created), 200 (replayed), 422 (validation), 409 (not enough stock). | M |
-| 2.4 Customer self-service: `POST /bookings/lookup` + `POST /bookings/cancel` + `POST /bookings/reschedule`. | M |
-| 2.5 Display `amount_paid`, `balance`, `payment_status` on the booking confirmation. | S |
-| 2.6 Add `promo_code` handling — on quote, promo code replaces automatic offers; on create, it is saved on the booking. Handle errors: `invalid_promo_code`, `promo_not_running`, `promo_not_applicable`, `promo_minimum_not_met`. | M |
+| ✅ 2.1 Quote endpoint: `POST /bookings/quote { items, start_date, end_date, promo_code? }` — returns price preview. Must expose `{ lines, subtotal, discount_total, tax, total }` as JSON numbers. | M |
+| ✅ 2.2 Booking form (customer details: name, phone, email, fulfilment, delivery address). Validation: phone → Kenyan format; date inclusive; total ≤ balance if applicable. | M |
+| ✅ 2.3 Generate Idempotency-Key (UUID) once; store in Zustand; send as `Idempotency-Key` header. On success, show reference + hold expiry countdown. On retry with same key, backend returns `200 + Idempotent-Replay: true`. | M |
+| ✅ 2.3 POST `/bookings` with the full booking payload. Validate backend response codes: 201 (created), 200 (replayed), 422 (validation), 409 (not enough stock). | M |
+| ✅ 2.4 Customer self-service: `POST /bookings/lookup` + `POST /bookings/cancel` + `POST /bookings/reschedule`. | M |
+| ✅ 2.5 Display `amount_paid`, `balance`, `payment_status` on the booking confirmation. | S |
+| ✅ 2.6 Add `promo_code` handling — on quote, promo code replaces automatic offers; on create, it is saved on the booking. Handle errors: `invalid_promo_code`, `promo_not_running`, `promo_not_applicable`, `promo_minimum_not_met`. | M |
 
 **Acceptance**: a user can go from "select items + dates" → "price preview" → "enter customer details" →
 "create booking" → see the reference → "cancel or reschedule if needed".

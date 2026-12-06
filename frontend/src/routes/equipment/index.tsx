@@ -1,6 +1,6 @@
 import React from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams, useNavigate } from 'react-router-dom'
+import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { formatMoney } from '@/lib/money'
 import { useEquipment } from '@/lib/queries'
 import { useEquipmentCategories } from '@/lib/queries'
@@ -86,9 +86,17 @@ export default function EquipmentIndex() {
               className="h-48 w-full object-cover"
             />
             <div className="p-4">
-              <h3 className="text-lg font-semibold">{eq.name}</h3>
+              <Link to={`/equipment/${eq.id}`} className="text-lg font-semibold hover:text-blue-600">
+                {eq.name}
+              </Link>
               <p className="text-sm text-gray-500 mt-1">{eq.description?.substring(0, 80)}…</p>
               <p className="mt-2 font-medium text-blue-600">{formatMoney(eq.price_per_day)} / day</p>
+              <Link
+                to={`/book?equipment_id=${eq.id}`}
+                className="mt-3 inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              >
+                Book now
+              </Link>
             </div>
           </div>
         ))}
