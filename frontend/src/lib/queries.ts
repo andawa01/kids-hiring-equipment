@@ -53,6 +53,20 @@ export function useEquipmentsWhatsappLink(id: number) {
   })
 }
 
+/** Equipment categories GET /equipment/categories */
+export function useEquipmentCategories() {
+  return useQuery({
+    queryKey: ['equipment', 'categories'],
+    queryFn: async () => {
+      const resp = await axios.get('/api/v1/equipment/categories', {
+        withCredentials: false,
+      })
+      return resp.data as string[]
+    },
+    staleTime: 300_000,
+  })
+}
+
 /** Package list GET /packages */
 export function usePackages(filters: {
   age_category?: string
@@ -93,8 +107,8 @@ export function useEquipmentAvailability(equipmentId: number, start?: string, en
   return useQuery({
     queryKey: ['equipment', equipmentId, 'availability', start, end],
     queryFn: async () => {
-      const resp = await axios.get('/api/v1/equipment/availability', {
-        params: { equipment_id: String(equipmentId), start, end },
+      const resp = await axios.get(`/api/v1/equipment/${equipmentId}/availability`, {
+        params: { start, end },
         withCredentials: false,
       })
       return resp.data

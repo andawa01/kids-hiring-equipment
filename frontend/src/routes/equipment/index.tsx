@@ -1,8 +1,9 @@
 import React from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import { formatMoney } from '@/lib/money'
 import { useEquipment } from '@/lib/queries'
+import { useEquipmentCategories } from '@/lib/queries'
 
 export default function EquipmentIndex() {
   const [searchParams] = useSearchParams()
@@ -11,6 +12,9 @@ export default function EquipmentIndex() {
   const sort = searchParams.get('sort') || 'default'
   const limit = Number(searchParams.get('limit')) || 50
   const offset = Number(searchParams.get('offset')) || 0
+
+  const { data: categoriesData } = useEquipmentCategories()
+  const categories = Array.isArray(categoriesData) ? categoriesData : ['kids', 'teenagers', 'youths', 'adults', 'elderly']
 
   const { data, isLoading, isError } = useEquipment({ q, category, sort, limit, offset })
 
@@ -31,43 +35,46 @@ export default function EquipmentIndex() {
     <div className="container mx-auto px-4 py-8">
       <h1 className="text-3xl font-bold mb-6">Equipment Catalogue</h1>
 
-      {/* Search */}
-      <div className="mb-4">
-        <input
-          type="text"
-          placeholder="Search equipment…"
-          value={q}
-          onChange={e => updateParam('q', e.target.value)}
-          className="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
+      {/* Filter row */}
+      <div className="mb-4 flex flex-col sm:flex-row gap-2 sm:gap-3">
+        {/* Search */}
+        <div className="flex-1">
+          <input
+            type="text"
+            placeholder="Search equipment…"
+            value={q}
+            onChange={e => updateParam('q', e.target.value)}
+            className="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        {/* Category filter */}
+        <div className="flex-0">
+          <select
+            value={category}
+            onChange={e => updateParam('category', e.target.value)}
+            className="px-3 py-2 border rounded-md"
+          >
+            <option value="">All categories</option>
+            {categories.map((c: string) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Sort */}
+        <select
+          value={sort}
+          onChange={e => updateParam('sort', e.target.value)}
+          className="px-3 py-2 border rounded-md"
+        >
+          <option value="default">Default</option>
+          <option value="name">Name</option>
+          <option value="price_asc">Price low → high</option>
+          <option value="price_desc">Price high → low</option>
+          <option value="newest">Newest</option>
+        </select>
       </div>
-
-      {/* Category filter */}
-      <select
-        value={category}
-        onChange={e => updateParam('category', e.target.value)}
-        className="px-4 py-2 border rounded-md mr-2"
-      >
-        <option value="">All categories</option>
-        <option value="kids">Kids</option>
-        <option value="teenagers">Teenagers</option>
-        <option value="youths">Youths</option>
-        <option value="adults">Adults</option>
-        <option value="elderly">Elderly</option>
-      </select>
-
-      {/* Sort */}
-      <select
-        value={sort}
-        onChange={e => updateParam('sort', e.target.value)}
-        className="px-4 py-2 border rounded-md"
-      >
-        <option value="default">Default</option>
-        <option value="name">Name</option>
-        <option value="price_asc">Price low → high</option>
-        <option value="price_desc">Price high → low</option>
-        <option value="newest">Newest</option>
-      </select>
 
       {/* Equipment grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
