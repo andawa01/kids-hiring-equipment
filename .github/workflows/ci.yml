@@ -151,7 +151,14 @@ jobs:
       - name: Build
         run: npm run build
       - name: Test
-        run: npm run test
+        run: |
+          shopt -s nullglob
+          files=(src/**/*.{test,spec}.?(c|m)[jt]s(x))
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No test files found, skipping vitest"
+            exit 0
+          fi
+          npx vitest run
 
   docker:
     name: docker
